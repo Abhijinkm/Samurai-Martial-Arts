@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #070709;
+    color: #f4f4f5;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0c0c0f;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2e2e3a;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #b38b1d;
+  }
+}
+
+@layer components {
+  .samurai-card {
+    @apply rounded-2xl border border-zinc-800/80 bg-gradient-to-b from-obsidian-800/95 to-obsidian-900/95 shadow-xl backdrop-blur-sm transition-all duration-300;
+  }
+  .samurai-card-hover {
+    @apply samurai-card hover:border-gold-500/40 hover:shadow-gold;
+  }
+  .samurai-input {
+    @apply w-full rounded-xl border border-zinc-800 bg-obsidian-950/90 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-all duration-200 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20;
+  }
+  .samurai-label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400;
+  }
+  .samurai-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-500 via-gold-400 to-gold-600 px-4 py-2.5 text-sm font-bold text-obsidian-950 shadow-gold-sm transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .samurai-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700/80 bg-obsidian-800 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition-all duration-200 hover:border-gold-500/50 hover:text-gold-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .samurai-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-400 transition-all duration-200 hover:bg-red-500/20 hover:text-red-300 active:scale-[0.98];
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only-container {
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}

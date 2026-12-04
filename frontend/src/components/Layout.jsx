@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  UserPlus,
+  Users,
+  CalendarCheck2,
+  CreditCard,
+  FileBarChart2,
+  LogOut,
+  Menu,
+  X,
+  ShieldCheck,
+  KeyRound,
+} from 'lucide-react';
+import SamuraiEmblem from './SamuraiEmblem';
+import PasswordModal from './PasswordModal';
+import { useAuth } from '../context/AuthContext';
+
+const navItems = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admission', label: 'Student Admission', icon: UserPlus },
+  { to: '/students', label: 'Students', icon: Users },
+  { to: '/attendance', label: 'Attendance', icon: CalendarCheck2 },
+  { to: '/fees', label: 'Fee Collection', icon: CreditCard },
+  { to: '/reports', label: 'Reports & Export', icon: FileBarChart2 },
+];
+
+export default function Layout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const { admin, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="flex min-h-screen bg-obsidian-950 text-zinc-100">
+      {/* Mobile Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-800/80 bg-obsidian-900/95 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-4">
+          <div className="flex min-w-0 flex-1 items-center">
+            <SamuraiEmblem className="h-auto w-52 max-w-full" />
+          </div>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-obsidian-800 hover:text-zinc-100 lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  `group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
+                    isActive
+                      ? 'border border-gold-500/35 bg-gradient-to-r from-gold-500/15 via-gold-500/5 to-transparent text-gold-300 shadow-gold-sm'
+                      : 'border border-transparent text-zinc-400 hover:border-zinc-800 hover:bg-obsidian-800/70 hover:text-zinc-100'
+                  }`
+                }
+              >
+                <Icon className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* Admin Footer */}
+        <div className="border-t border-zinc-800/80 p-4">
+          <div className="mb-3 flex items-center gap-3 rounded-xl bg-obsidian-800/80 px-3 py-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold-500/15 text-gold-400">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-zinc-100">
+                {admin?.name || 'Sensei Admin'}
+              </p>
+              <p className="truncate text-xs text-zinc-400">{admin?.email}</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPwOpen(true)}
+              className="flex items-center justify-center rounded-xl border border-zinc-800 bg-obsidian-950 px-3 py-2.5 text-zinc-300 transition hover:border-gold-500/40 hover:text-gold-300"
+              title="Change Password"
+            >
+              <KeyRound className="h-4 w-4" />
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-obsidian-950 px-3 py-2.5 text-sm font-semibold text-zinc-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Mobile/Desktop Bar */}
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800/80 bg-obsidian-950/85 px-4 py-3.5 backdrop-blur-md lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-xl border border-zinc-800 bg-obsidian-800 p-2 text-zinc-200 hover:border-gold-500/40 lg:hidden"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-widest text-gold-500/90">
+                Samurai Martial Arts Academy
+              </p>
+              <p className="text-xs text-zinc-400">Abu Dhabi Management Portal</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-300 sm:inline-flex">
+              {new Date().toLocaleDateString('en-AE', {
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              })}
+            </span>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 py-6 lg:px-8">
+          <div className="mx-auto max-w-7xl animate-fade-up">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+      <PasswordModal open={pwOpen} onClose={() => setPwOpen(false)} />
+    </div>
+  );
+}

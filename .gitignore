@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+
+# Local embedded MongoDB data & logs
+backend/.data/
+*.log
+
+# Uploaded student photos
+backend/uploads/students/*
+!backend/uploads/students/.gitkeep
+
+# Production build outputs
+frontend/dist/
+dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

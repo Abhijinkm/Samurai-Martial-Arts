@@ -27,7 +27,11 @@ export default function LoginPage() {
       toast.success('Welcome back to Samurai Martial Arts Academy.');
       navigate('/', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Unable to sign in. Check your credentials.';
+      const msg =
+        err.response?.data?.message ||
+        (err.response
+          ? `Server error (${err.response.status}). Check API configuration.`
+          : 'Cannot reach API server (network or CORS error).');
       setErrorMsg(msg);
       toast.error(msg);
     } finally {

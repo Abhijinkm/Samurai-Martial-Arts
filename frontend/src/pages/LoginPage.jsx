@@ -66,7 +66,7 @@ export default function LoginPage() {
                   type="text"
                   required
                   autoComplete="username"
-                  placeholder="admin@sa"
+                  placeholder="Enter username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="samurai-input pl-10"

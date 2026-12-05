@@ -13,13 +13,14 @@ const signToken = (id) => {
  */
 export const loginAdmin = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, username, password } = req.body;
+    const identifier = (username || email || '').toLowerCase().trim();
 
-    const admin = await Admin.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const admin = await Admin.findOne({ email: identifier }).select('+password');
     if (!admin || !(await admin.matchPassword(password))) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password.',
+        message: 'Invalid username or password.',
       });
     }
 

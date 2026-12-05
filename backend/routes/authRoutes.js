@@ -14,7 +14,11 @@ const router = express.Router();
 router.post(
   '/login',
   [
-    body('email').isEmail().withMessage('Valid email is required.'),
+    body().custom((_, { req }) => {
+      const id = (req.body?.username ?? req.body?.email ?? '').toString().trim();
+      if (!id) throw new Error('Username is required.');
+      return true;
+    }),
     body('password').notEmpty().withMessage('Password is required.'),
     handleValidation,
   ],
@@ -32,7 +36,7 @@ router.post(
   },
   [
     body('name').trim().notEmpty().withMessage('Name is required.'),
-    body('email').isEmail().withMessage('Valid email is required.'),
+    body('email').trim().notEmpty().withMessage('Username is required.'),
     body('password')
       .isLength({ min: 6 })
       .withMessage('Password must be at least 6 characters.'),

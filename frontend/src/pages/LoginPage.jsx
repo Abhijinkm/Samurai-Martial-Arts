@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Lock, Mail, ArrowRight, Shield } from 'lucide-react';
+import { Lock, User, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SamuraiEmblem from '../components/SamuraiEmblem';
 import { useAuth } from '../context/AuthContext';
@@ -59,13 +59,14 @@ export default function LoginPage() {
             )}
 
             <div>
-              <label className="samurai-label">Admin Email</label>
+              <label className="samurai-label">Username</label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="admin@samuraiacademy.ae"
+                  autoComplete="username"
+                  placeholder="admin@sa"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="samurai-input pl-10"
@@ -93,15 +94,10 @@ export default function LoginPage() {
               disabled={submitting}
               className="samurai-btn-primary mt-2 w-full py-3"
             >
-              <span>{submitting ? 'Authenticating...' : 'Enter Dojo Command'}</span>
+              <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
-
-          <div className="mt-6 flex items-center justify-center gap-2 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-3 py-2.5 text-[11px] text-zinc-400">
-            <Shield className="h-3.5 w-3.5 text-gold-500" />
-            <span>Protected JWT Admin Portal • MongoDB Powered</span>
-          </div>
         </div>
       </div>
     </div>

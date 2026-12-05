@@ -3,8 +3,8 @@ node_modules/
 
 # Environment variables (keep .env.example tracked)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Local embedded MongoDB data & logs
 backend/.data/

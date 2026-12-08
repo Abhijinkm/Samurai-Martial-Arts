@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   CreditCard,
   AlertTriangle,
@@ -7,6 +7,10 @@ import {
   Search,
   Wallet,
   Clock,
+  BellRing,
+  RotateCw,
+  MessageCircle,
+  Check,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -15,6 +19,7 @@ import CollectPaymentModal from '../components/CollectPaymentModal';
 import ReceiptModal from '../components/ReceiptModal';
 import {
   SUBSCRIPTION_PACKAGES,
+  buildWhatsAppReminderUrl,
   formatAED,
   formatDate,
   getCurrentMonthKey,
@@ -22,7 +27,9 @@ import {
 } from '../utils/formatters';
 
 export default function FeesPage() {
-  const [tab, setTab] = useState('collect');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') || 'collect';
+  const [tab, setTab] = useState(initialTab);
 
   // Overview state
   const [overview, setOverview] = useState([]);
@@ -30,6 +37,21 @@ export default function FeesPage() {
   const [feeType, setFeeType] = useState('');
   const [feeStatus, setFeeStatus] = useState('');
   const [loadingOverview, setLoadingOverview] = useState(true);
+
+  // Reminders state
+  const [reminders, setReminders] = useState([]);
+  const [reminderSummary, setReminderSummary] = useState({
+    total: 0,
+    dueNowCount: 0,
+    upcomingCount: 0,
+    countBasedCount: 0,
+    monthlyBasedCount: 0,
+    totalDueAmount: 0,
+  });
+  const [reminderTypeFilter, setReminderTypeFilter] = useState('');
+  const [urgencyFilter, setUrgencyFilter] = useState('');
+  const [loadingReminders, setLoadingReminders] = useState(false);
+  const [renewingId, setRenewingId] = useState(null);
 
   // Pending state
   const [pendingFees, setPendingFees] = useState([]);
@@ -44,6 +66,18 @@ export default function FeesPage() {
 
   const [payStudent, setPayStudent] = useState(null);
   const [receipt, setReceipt] = useState(null);
+
+  const switchTab = (nextTab) => {
+    setTab(nextTab);
+    setSearchParams(nextTab === 'collect' ? {} : { tab: nextTab });
+  };
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab') || 'collect';
+    if (paramTab !== tab) {
+      setTab(paramTab);
+    }
+  }, [searchParams]);
 
   const fetchOverview = useCallback(async () => {
     setLoadingOverview(true);
@@ -62,6 +96,24 @@ export default function FeesPage() {
       setLoadingOverview(false);
     }
   }, [search, feeType, feeStatus]);
+
+  const fetchReminders = useCallback(async () => {
+    setLoadingReminders(true);
+    try {
+      const { data } = await api.get('/fees/reminders', {
+        params: {
+          reminderType: reminderTypeFilter || undefined,
+          urgency: urgencyFilter || undefined,
+        },
+      });
+      setReminders(data.reminders || []);
+      setReminderSummary(data.summary || {});
+    } catch {
+      toast.error('Failed to load fee reminders.');
+    } finally {
+      setLoadingReminders(false);
+    }
+  }, [reminderTypeFilter, urgencyFilter]);
 
   const fetchPending = useCallback(async () => {
     setLoadingPending(true);
@@ -96,16 +148,22 @@ export default function FeesPage() {
   }, [monthFilter, feeType, search]);
 
   useEffect(() => {
+    fetchReminders();
+  }, [fetchReminders]);
+
+  useEffect(() => {
     if (tab === 'collect') {
       const t = setTimeout(fetchOverview, 180);
       return () => clearTimeout(t);
+    } else if (tab === 'reminders') {
+      fetchReminders();
     } else if (tab === 'pending') {
       fetchPending();
     } else {
       const t = setTimeout(fetchPayments, 180);
       return () => clearTimeout(t);
     }
-  }, [tab, fetchOverview, fetchPending, fetchPayments]);
+  }, [tab, fetchOverview, fetchReminders, fetchPending, fetchPayments]);
 
   const openReceipt = async (paymentId) => {
     try {
@@ -117,9 +175,36 @@ export default function FeesPage() {
   };
 
   const refreshCurrentTab = () => {
+    fetchReminders();
     if (tab === 'collect') fetchOverview();
     else if (tab === 'pending') fetchPending();
-    else fetchPayments();
+    else if (tab === 'history') fetchPayments();
+  };
+
+  const handleMarkReminderSent = async (studentId) => {
+    try {
+      const { data } = await api.post(`/fees/reminders/${studentId}/mark-sent`);
+      toast.success(data.message || 'Reminder logged.');
+      fetchReminders();
+    } catch {
+      toast.error('Failed to log reminder.');
+    }
+  };
+
+  const handleQuickSameFeeRenew = async (student) => {
+    setRenewingId(student._id);
+    try {
+      const { data } = await api.post(`/fees/quick-renew/${student._id}`, {
+        paymentMethod: 'Cash',
+      });
+      toast.success(data.message);
+      setReceipt(data.payment);
+      refreshCurrentTab();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Quick renew failed.');
+    } finally {
+      setRenewingId(null);
+    }
   };
 
   return (
@@ -130,13 +215,13 @@ export default function FeesPage() {
             Fee Collection System
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Manage Monthly Package subscriptions, Attendance Count billing, receipts, and dues.
+            Manage subscription packages, attendance-count billing, due reminders, and receipts.
           </p>
         </div>
 
         <div className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-obsidian-900 p-1">
           <button
-            onClick={() => setTab('collect')}
+            onClick={() => switchTab('collect')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
               tab === 'collect' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
@@ -145,7 +230,27 @@ export default function FeesPage() {
             Collect Fees
           </button>
           <button
-            onClick={() => setTab('pending')}
+            onClick={() => switchTab('reminders')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              tab === 'reminders' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
+            }`}
+          >
+            <BellRing className="h-4 w-4" />
+            Reminders
+            {reminderSummary.total > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                  tab === 'reminders'
+                    ? 'bg-obsidian-950 text-gold-300'
+                    : 'bg-rose-500/20 text-rose-300'
+                }`}
+              >
+                {reminderSummary.total}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => switchTab('pending')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
               tab === 'pending' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
@@ -154,7 +259,7 @@ export default function FeesPage() {
             Pending Dues
           </button>
           <button
-            onClick={() => setTab('history')}
+            onClick={() => switchTab('history')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
               tab === 'history' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
@@ -165,8 +270,40 @@ export default function FeesPage() {
         </div>
       </div>
 
+      {/* Quick Fee Due Reminders Strip directly under Fee Collection */}
+      {tab === 'collect' && reminderSummary.total > 0 && (
+        <div className="samurai-card border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-obsidian-900 to-obsidian-900 p-4">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+                <BellRing className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-zinc-100">
+                  {reminderSummary.total} Fee Reminder(s) Active
+                </p>
+                <p className="text-xs text-zinc-400">
+                  {reminderSummary.countBasedCount || 0} count-based •{' '}
+                  {reminderSummary.monthlyBasedCount || 0} monthly due date • Total:{' '}
+                  <span className="font-mono font-semibold text-gold-300">
+                    {formatAED(reminderSummary.totalDueAmount || 0)}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => switchTab('reminders')}
+              className="samurai-btn-secondary py-2 text-xs text-amber-300 border-amber-500/40"
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              Open Reminders ({reminderSummary.total})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
-      {tab !== 'pending' && (
+      {(tab === 'collect' || tab === 'history') && (
         <div className="samurai-card p-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="relative">
@@ -276,9 +413,16 @@ export default function FeesPage() {
                       </td>
                       <td className="px-4 py-3.5 text-xs">
                         {isSubscriptionPackage(st.feePaymentType) ? (
-                          <span className="font-mono text-zinc-200">
-                            {formatAED(st.monthlyFee)}
-                          </span>
+                          <div>
+                            <span className="font-mono text-zinc-200">
+                              {formatAED(st.monthlyFee)}
+                            </span>
+                            {st.reminderMode !== 'date' && (
+                              <p className="text-[11px] text-zinc-400">
+                                {st.unbilledClassesCount || 0} / {st.reminderClassCount || 8} classes
+                              </p>
+                            )}
+                          </div>
                         ) : (
                           <div>
                             <p className="font-mono text-zinc-200">
@@ -312,19 +456,216 @@ export default function FeesPage() {
                         {formatAED(st.payableAmount)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => setPayStudent(st)}
-                          className="samurai-btn-primary py-1.5 text-xs"
-                        >
-                          <Wallet className="h-3.5 w-3.5" />
-                          Collect Fee
-                        </button>
+                        <div className="inline-flex items-center gap-2">
+                          {isSubscriptionPackage(st.feePaymentType) && (
+                            <button
+                              onClick={() => handleQuickSameFeeRenew(st)}
+                              disabled={renewingId === st._id}
+                              className="samurai-btn-secondary py-1.5 text-xs"
+                              title={`Renew ${formatAED(st.monthlyFee)} with 1 click`}
+                            >
+                              <RotateCw className={`h-3.5 w-3.5 ${renewingId === st._id ? 'animate-spin' : ''}`} />
+                              Same Fee Renew
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setPayStudent(st)}
+                            className="samurai-btn-primary py-1.5 text-xs"
+                          >
+                            <Wallet className="h-3.5 w-3.5" />
+                            Collect Fee
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: FEE REMINDERS (COUNT-BASED & MONTHLY DUE DATE) */}
+      {tab === 'reminders' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="samurai-card p-4">
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">Due Now / Overdue</p>
+              <p className="mt-1 font-mono text-xl font-bold text-rose-400">
+                {reminderSummary.dueNowCount || 0}
+              </p>
+            </div>
+            <div className="samurai-card p-4">
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">Upcoming Due</p>
+              <p className="mt-1 font-mono text-xl font-bold text-amber-400">
+                {reminderSummary.upcomingCount || 0}
+              </p>
+            </div>
+            <div className="samurai-card p-4">
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">Count-Based</p>
+              <p className="mt-1 font-mono text-xl font-bold text-sky-400">
+                {reminderSummary.countBasedCount || 0}
+              </p>
+            </div>
+            <div className="samurai-card p-4">
+              <p className="text-[11px] uppercase tracking-wider text-zinc-400">Monthly / Pkg</p>
+              <p className="mt-1 font-mono text-xl font-bold text-gold-400">
+                {reminderSummary.monthlyBasedCount || 0}
+              </p>
+            </div>
+          </div>
+
+          <div className="samurai-card p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <select
+                value={reminderTypeFilter}
+                onChange={(e) => setReminderTypeFilter(e.target.value)}
+                className="samurai-input"
+              >
+                <option value="">All Reminder Types (Count & Monthly)</option>
+                <option value="count">Attendance Count Based</option>
+                <option value="monthly">Monthly / Subscription Due Date</option>
+              </select>
+
+              <select
+                value={urgencyFilter}
+                onChange={(e) => setUrgencyFilter(e.target.value)}
+                className="samurai-input"
+              >
+                <option value="">All Urgencies</option>
+                <option value="due">Due Now / Overdue</option>
+                <option value="upcoming">Upcoming Soon</option>
+              </select>
+
+              <div className="flex items-center justify-between rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 py-2 text-xs">
+                <span className="text-zinc-300">Total Reminder Amount:</span>
+                <span className="font-mono font-bold text-gold-300">
+                  {formatAED(reminderSummary.totalDueAmount || 0)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="samurai-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Student</th>
+                    <th className="px-4 py-3.5">Package & Rule</th>
+                    <th className="px-4 py-3.5">Reminder Alert</th>
+                    <th className="px-4 py-3.5 text-right">Amount Due</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/70">
+                  {loadingReminders ? (
+                    <tr>
+                      <td colSpan="5" className="px-5 py-10 text-center text-xs text-zinc-500">
+                        Checking fee due reminders...
+                      </td>
+                    </tr>
+                  ) : reminders.length === 0 ? (
+                    <tr>
+                      <td colSpan="5" className="px-5 py-12 text-center text-sm text-emerald-400">
+                        No fee due reminders at this time.
+                      </td>
+                    </tr>
+                  ) : (
+                    reminders.map((rem) => (
+                      <tr key={rem._id} className="hover:bg-obsidian-800/40">
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <StudentAvatar src={rem.profilePhoto} name={rem.studentName} size="sm" />
+                            <div>
+                              <Link
+                                to={`/students/${rem._id}`}
+                                className="font-semibold text-zinc-100 hover:text-gold-400"
+                              >
+                                {rem.studentName}
+                              </Link>
+                              <p className="font-mono text-xs text-gold-400">{rem.studentId}</p>
+                              <p className="text-[11px] text-zinc-500">{rem.parentContactNumber || rem.phoneNumber}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <span className="rounded-md border border-gold-500/25 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">
+                            {rem.feePaymentType}
+                          </span>
+                          <p className="mt-1 text-zinc-400">
+                            {rem.reminderCategory === 'count'
+                              ? `Threshold: Every ${rem.reminderClassCount} classes`
+                              : rem.nextDueDate
+                              ? `Due Date: ${formatDate(rem.nextDueDate)}`
+                              : 'First payment due'}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
+                              rem.urgency === 'due'
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-amber-500/15 text-amber-400'
+                            }`}
+                          >
+                            {rem.reason}
+                          </span>
+                          {rem.lastReminderSentAt && (
+                            <p className="mt-1 text-[11px] text-emerald-400">
+                              Reminded: {formatDate(rem.lastReminderSentAt)}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-bold text-gold-300">
+                          {formatAED(rem.amountDue)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <a
+                              href={buildWhatsAppReminderUrl(rem)}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={() => handleMarkReminderSent(rem._id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+                              title="Send WhatsApp Reminder"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              WhatsApp
+                            </a>
+                            <button
+                              onClick={() => handleMarkReminderSent(rem._id)}
+                              className="rounded-lg border border-zinc-700 bg-obsidian-950 p-1.5 text-zinc-300 hover:border-gold-500/40 hover:text-gold-300"
+                              title="Mark Reminder Sent"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            {isSubscriptionPackage(rem.feePaymentType) && (
+                              <button
+                                onClick={() => handleQuickSameFeeRenew(rem)}
+                                disabled={renewingId === rem._id}
+                                className="samurai-btn-secondary py-1.5 text-xs"
+                                title="1-Click Same Fee Monthly Renewal"
+                              >
+                                <RotateCw className={`h-3.5 w-3.5 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
+                                Same Fee
+                              </button>
+                            )}
+                            <button
+                              onClick={() => setPayStudent(rem)}
+                              className="samurai-btn-primary py-1.5 text-xs"
+                            >
+                              Collect
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

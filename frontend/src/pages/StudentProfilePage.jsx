@@ -139,7 +139,7 @@ export default function StudentProfilePage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-gold-500" />
-                  Joined: {formatDate(student.joiningDate)} | DOB: {formatDate(student.dateOfBirth)} ({student.gender})
+                  Admission Date: {formatDate(student.joiningDate)} | DOB: {formatDate(student.dateOfBirth)} ({student.gender})
                 </span>
               </div>
             </div>

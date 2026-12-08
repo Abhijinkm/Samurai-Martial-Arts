@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   UserPlus,
   Users,
   CalendarCheck2,
   CreditCard,
+  BellRing,
   FileBarChart2,
+  TableProperties,
+  Wallet,
   LogOut,
   Menu,
   X,
@@ -23,7 +26,10 @@ const navItems = [
   { to: '/students', label: 'Students', icon: Users },
   { to: '/attendance', label: 'Attendance', icon: CalendarCheck2 },
   { to: '/fees', label: 'Fee Collection', icon: CreditCard },
+  { to: '/fees?tab=reminders', label: 'Fee Reminders', icon: BellRing, isSubItem: true },
   { to: '/reports', label: 'Reports & Export', icon: FileBarChart2 },
+  { to: '/reports?tab=staff-salary', label: 'Staff Salary Sheet', icon: TableProperties, isSubItem: true },
+  { to: '/reports?tab=ledger', label: 'Expenses & Petty Cash', icon: Wallet, isSubItem: true },
 ];
 
 export default function Layout() {
@@ -31,6 +37,7 @@ export default function Layout() {
   const [pwOpen, setPwOpen] = useState(false);
   const { admin, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = () => {
     logout();
@@ -71,21 +78,41 @@ export default function Layout() {
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-5">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isRemindersRoute =
+              location.pathname === '/fees' && location.search.includes('tab=reminders');
+            const isSalaryRoute =
+              location.pathname === '/reports' && location.search.includes('tab=staff-salary');
+            const isLedgerRoute =
+              location.pathname === '/reports' && location.search.includes('tab=ledger');
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) =>
-                  `group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
-                    isActive
+                className={({ isActive }) => {
+                  const active =
+                    item.to === '/fees?tab=reminders'
+                      ? isRemindersRoute
+                      : item.to === '/fees'
+                      ? isActive && !isRemindersRoute
+                      : item.to === '/reports?tab=staff-salary'
+                      ? isSalaryRoute
+                      : item.to === '/reports?tab=ledger'
+                      ? isLedgerRoute
+                      : item.to === '/reports'
+                      ? isActive && !isSalaryRoute && !isLedgerRoute
+                      : isActive;
+                  return `group flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
+                    item.isSubItem ? 'ml-4 py-2.5 text-xs' : ''
+                  } ${
+                    active
                       ? 'border border-gold-500/35 bg-gradient-to-r from-gold-500/15 via-gold-500/5 to-transparent text-gold-300 shadow-gold-sm'
                       : 'border border-transparent text-zinc-400 hover:border-zinc-800 hover:bg-obsidian-800/70 hover:text-zinc-100'
-                  }`
-                }
+                  }`;
+                }}
               >
-                <Icon className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-105" />
+                <Icon className={`${item.isSubItem ? 'h-4 w-4' : 'h-5 w-5'} shrink-0 transition-transform duration-200 group-hover:scale-105`} />
                 <span>{item.label}</span>
               </NavLink>
             );

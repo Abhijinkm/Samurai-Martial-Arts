@@ -3,10 +3,13 @@ import { body } from 'express-validator';
 import {
   collectPayment,
   getFeeOverview,
+  getFeeReminders,
   getPayments,
   getPendingFees,
   getReceiptById,
   getStudentUnbilledClasses,
+  markReminderSent,
+  quickRenewMonthlyFee,
 } from '../controllers/feeController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { handleValidation } from '../middleware/validateMiddleware.js';
@@ -17,9 +20,13 @@ router.use(protect);
 
 router.get('/overview', getFeeOverview);
 router.get('/pending', getPendingFees);
+router.get('/reminders', getFeeReminders);
 router.get('/payments', getPayments);
 router.get('/unbilled/:studentId', getStudentUnbilledClasses);
 router.get('/receipt/:id', getReceiptById);
+
+router.post('/reminders/:studentId/mark-sent', markReminderSent);
+router.post('/quick-renew/:studentId', quickRenewMonthlyFee);
 
 router.post(
   '/collect',

@@ -77,6 +77,9 @@ export const createStudent = async (req, res, next) => {
       monthlyFee,
       pricePerClass,
       feePaymentType,
+      reminderMode,
+      reminderClassCount,
+      reminderDaysBefore,
       status,
     } = req.body;
 
@@ -109,6 +112,18 @@ export const createStudent = async (req, res, next) => {
           ? parsedPricePerClass || parsedMonthlyFee
           : parsedPricePerClass,
       feePaymentType,
+      reminderMode:
+        feePaymentType === 'Attendance Count Package'
+          ? 'count'
+          : reminderMode || 'both',
+      reminderClassCount:
+        reminderClassCount !== undefined && reminderClassCount !== ''
+          ? Number(reminderClassCount)
+          : 8,
+      reminderDaysBefore:
+        reminderDaysBefore !== undefined && reminderDaysBefore !== ''
+          ? Number(reminderDaysBefore)
+          : 5,
       status: status || 'Active',
       feeStatus: 'Pending',
       nextDueDate: feePaymentType !== 'Attendance Count Package' ? joinDt : null,
@@ -154,17 +169,15 @@ export const getStudents = async (req, res, next) => {
 
     const students = await Student.find(filter).sort({ createdAt: -1 }).lean();
 
-    // Attach unbilled present count for Attendance Count Package students
-    const attendanceCountIds = students
-      .filter((s) => s.feePaymentType === 'Attendance Count Package')
-      .map((s) => s._id);
+    // Attach unbilled present count for all students (used for count-based reminders & Attendance Count billing)
+    const allStudentIds = students.map((s) => s._id);
 
     let unbilledMap = {};
-    if (attendanceCountIds.length > 0) {
+    if (allStudentIds.length > 0) {
       const unbilledAgg = await Attendance.aggregate([
         {
           $match: {
-            student: { $in: attendanceCountIds },
+            student: { $in: allStudentIds },
             status: 'Present',
             billed: false,
           },
@@ -279,12 +292,20 @@ export const updateStudent = async (req, res, next) => {
       'monthlyFee',
       'pricePerClass',
       'feePaymentType',
+      'reminderMode',
+      'reminderClassCount',
+      'reminderDaysBefore',
       'status',
     ];
 
     updatableFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        if (field === 'monthlyFee' || field === 'pricePerClass') {
+        if (
+          field === 'monthlyFee' ||
+          field === 'pricePerClass' ||
+          field === 'reminderClassCount' ||
+          field === 'reminderDaysBefore'
+        ) {
           student[field] = Number(req.body[field]);
         } else if (field === 'dateOfBirth' || field === 'joiningDate') {
           student[field] = new Date(req.body[field]);
@@ -293,6 +314,14 @@ export const updateStudent = async (req, res, next) => {
         }
       }
     });
+
+    if (
+      req.body.joiningDate !== undefined &&
+      !student.lastPaymentDate &&
+      student.feePaymentType !== 'Attendance Count Package'
+    ) {
+      student.nextDueDate = student.joiningDate;
+    }
 
     if (req.file) {
       const oldPhoto = student.profilePhoto;

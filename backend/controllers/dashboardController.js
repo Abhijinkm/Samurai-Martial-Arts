@@ -2,6 +2,7 @@ import Student from '../models/Student.js';
 import Attendance from '../models/Attendance.js';
 import Payment from '../models/Payment.js';
 import { getMonthBoundaries, normalizeDateKey, syncExpiredMonthlyFees } from '../utils/helpers.js';
+import { computeFeeReminders } from '../utils/reminderHelper.js';
 
 /**
  * GET /api/dashboard
@@ -140,6 +141,8 @@ export const getDashboardStats = async (req, res, next) => {
       });
     }
 
+    const reminderResult = await computeFeeReminders();
+
     res.json({
       success: true,
       todayKey,
@@ -152,9 +155,14 @@ export const getDashboardStats = async (req, res, next) => {
         monthlyFeeCollection,
         pendingFeesCount,
         pendingFeesAmount,
+        dueRemindersCount: reminderResult.summary.total,
       },
       recentPayments,
       recentAdmissions,
+      feeReminders: {
+        summary: reminderResult.summary,
+        items: reminderResult.reminders.slice(0, 6),
+      },
       styleDistribution: styleDistribution.map((s) => ({
         style: s._id || 'Unspecified',
         count: s.count,

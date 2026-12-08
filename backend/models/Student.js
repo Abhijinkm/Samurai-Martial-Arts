@@ -103,6 +103,25 @@ const studentSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    reminderMode: {
+      type: String,
+      enum: ['both', 'count', 'date'],
+      default: 'both',
+    },
+    reminderClassCount: {
+      type: Number,
+      default: 8,
+      min: [1, 'Reminder class count must be at least 1'],
+    },
+    reminderDaysBefore: {
+      type: Number,
+      default: 5,
+      min: [0, 'Reminder days cannot be negative'],
+    },
+    lastReminderSentAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

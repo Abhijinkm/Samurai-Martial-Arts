@@ -7,6 +7,7 @@ import {
   normalizeDateKey,
   syncExpiredMonthlyFees,
 } from '../utils/helpers.js';
+import { computeFeeReminders } from '../utils/reminderHelper.js';
 import { getPackageMonths } from '../config/constants.js';
 
 const addMonths = (dateObj, months = 1) => {
@@ -19,16 +20,14 @@ const addMonths = (dateObj, months = 1) => {
  * Helper: Computes unbilled Present attendance records and payable amount for Attendance Count students.
  */
 const getUnbilledSummaryForStudents = async (students) => {
-  const attendanceIds = students
-    .filter((s) => s.feePaymentType === 'Attendance Count Package')
-    .map((s) => s._id);
+  const studentIds = students.map((s) => s._id);
 
-  if (attendanceIds.length === 0) return new Map();
+  if (studentIds.length === 0) return new Map();
 
   const agg = await Attendance.aggregate([
     {
       $match: {
-        student: { $in: attendanceIds },
+        student: { $in: studentIds },
         status: 'Present',
         billed: false,
       },
@@ -68,18 +67,23 @@ export const getFeeOverview = async (req, res, next) => {
     const unbilledMap = await getUnbilledSummaryForStudents(students);
 
     let overview = students.map((s) => {
+      const info = unbilledMap.get(String(s._id));
+      const unbilledCount = info?.count || 0;
+      const threshold = Number(s.reminderClassCount) > 0 ? Number(s.reminderClassCount) : 8;
+      const mode = s.reminderMode || 'both';
+
       if (s.feePaymentType !== 'Attendance Count Package') {
-        const isPending = s.feeStatus === 'Pending' || s.feeStatus === 'Expired';
+        const countDue = mode !== 'date' && unbilledCount >= threshold;
+        const isPending = s.feeStatus === 'Pending' || s.feeStatus === 'Expired' || countDue;
         return {
           ...s,
-          computedFeeStatus: s.feeStatus,
-          unbilledClassesCount: 0,
+          computedFeeStatus: countDue && s.feeStatus === 'Paid' ? 'Due (Count)' : s.feeStatus,
+          unbilledClassesCount: unbilledCount,
+          reminderClassCount: threshold,
           payableAmount: isPending ? s.monthlyFee : 0,
         };
       }
 
-      const info = unbilledMap.get(String(s._id));
-      const unbilledCount = info?.count || 0;
       const rate = s.pricePerClass || s.monthlyFee || 0;
       const payableAmount = unbilledCount * rate;
       const computedFeeStatus = unbilledCount > 0 ? 'Pending' : 'Paid';
@@ -89,6 +93,7 @@ export const getFeeOverview = async (req, res, next) => {
         pricePerClass: rate,
         computedFeeStatus,
         unbilledClassesCount: unbilledCount,
+        reminderClassCount: threshold,
         unbilledPeriodStart: info?.firstDate || null,
         unbilledPeriodEnd: info?.lastDate || null,
         payableAmount,
@@ -98,7 +103,10 @@ export const getFeeOverview = async (req, res, next) => {
     if (feeStatus) {
       if (feeStatus === 'Pending') {
         overview = overview.filter(
-          (o) => o.computedFeeStatus === 'Pending' || o.computedFeeStatus === 'Expired'
+          (o) =>
+            o.computedFeeStatus === 'Pending' ||
+            o.computedFeeStatus === 'Expired' ||
+            o.computedFeeStatus === 'Due (Count)'
         );
       } else {
         overview = overview.filter((o) => o.computedFeeStatus === feeStatus);
@@ -209,6 +217,12 @@ export const collectPayment = async (req, res, next) => {
       student.lastPaymentDate = payDate;
       student.nextDueDate = computedNextDue;
       await student.save();
+
+      // Reset unbilled Present cycle count for subscription/count-tracked students
+      await Attendance.updateMany(
+        { student: student._id, status: 'Present', billed: false },
+        { $set: { billed: true, paymentId: payment._id } }
+      );
 
       return res.status(201).json({
         success: true,
@@ -380,10 +394,17 @@ export const getPendingFees = async (req, res, next) => {
     const pendingList = [];
 
     for (const s of activeStudents) {
+      const info = unbilledMap.get(String(s._id));
+      const count = info?.count || 0;
+      const threshold = Number(s.reminderClassCount) > 0 ? Number(s.reminderClassCount) : 8;
+      const mode = s.reminderMode || 'both';
+
       if (s.feePaymentType !== 'Attendance Count Package') {
+        const countDue = mode !== 'date' && count >= threshold;
         const isDue =
           s.feeStatus === 'Pending' ||
           s.feeStatus === 'Expired' ||
+          countDue ||
           (s.nextDueDate && new Date(s.nextDueDate) < todayStart);
         if (isDue) {
           pendingList.push({
@@ -395,16 +416,18 @@ export const getPendingFees = async (req, res, next) => {
             batch: s.batch,
             martialArtsStyle: s.martialArtsStyle,
             feePaymentType: s.feePaymentType,
-            statusLabel: s.feeStatus === 'Expired' ? 'Expired' : 'Pending',
+            statusLabel: countDue
+              ? `${count}/${threshold} Classes Reached`
+              : s.feeStatus === 'Expired'
+              ? 'Expired'
+              : 'Pending',
             nextDueDate: s.nextDueDate,
             lastPaymentDate: s.lastPaymentDate,
-            unbilledClassesCount: 0,
+            unbilledClassesCount: count,
             pendingAmount: s.monthlyFee || 0,
           });
         }
       } else {
-        const info = unbilledMap.get(String(s._id));
-        const count = info?.count || 0;
         if (count > 0) {
           const rate = s.pricePerClass || s.monthlyFee || 0;
           pendingList.push({
@@ -434,6 +457,127 @@ export const getPendingFees = async (req, res, next) => {
       count: pendingList.length,
       totalPendingAmount,
       pendingFees: pendingList,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/fees/reminders
+ * Returns count-based and monthly/subscription fee due reminders.
+ */
+export const getFeeReminders = async (req, res, next) => {
+  try {
+    const { reminderType, urgency } = req.query;
+    const data = await computeFeeReminders({ reminderType, urgency });
+    res.json({
+      success: true,
+      ...data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/fees/reminders/:studentId/mark-sent
+ * Logs the timestamp when a fee reminder was sent to the student/parent.
+ */
+export const markReminderSent = async (req, res, next) => {
+  try {
+    const student = await Student.findByIdAndUpdate(
+      req.params.studentId,
+      { $set: { lastReminderSentAt: new Date() } },
+      { new: true }
+    );
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
+    res.json({
+      success: true,
+      message: `Reminder logged for ${student.studentName}.`,
+      lastReminderSentAt: student.lastReminderSentAt,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * POST /api/fees/quick-renew/:studentId
+ * 1-Click Same-Fee Renewal for Monthly / Subscription Package students.
+ */
+export const quickRenewMonthlyFee = async (req, res, next) => {
+  try {
+    const student = await Student.findById(req.params.studentId);
+    if (!student) {
+      return res.status(404).json({ success: false, message: 'Student not found.' });
+    }
+    if (student.feePaymentType === 'Attendance Count Package') {
+      return res.status(400).json({
+        success: false,
+        message: 'Quick same-fee renewal applies to monthly/subscription packages only.',
+      });
+    }
+
+    const amount = Number(student.monthlyFee || 0);
+    if (amount <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Student package fee must be greater than 0.',
+      });
+    }
+
+    const { dateObj: todayStart } = normalizeDateKey();
+    const payDate = new Date();
+    const months = getPackageMonths(student.feePaymentType);
+
+    // If renewing ahead of expiry, extend from existing nextDueDate; otherwise from today
+    const anchorDate =
+      student.nextDueDate && new Date(student.nextDueDate) > todayStart
+        ? new Date(student.nextDueDate)
+        : payDate;
+    const nextDueDate = addMonths(anchorDate, months);
+    const receiptNumber = await generateReceiptNumber();
+
+    const payment = await Payment.create({
+      receiptNumber,
+      student: student._id,
+      studentId: student.studentId,
+      studentName: student.studentName,
+      feePaymentType: student.feePaymentType,
+      amount,
+      paymentDate: payDate,
+      paymentMethod: req.body.paymentMethod || 'Cash',
+      billingMonth: payDate.toISOString().slice(0, 7),
+      nextDueDate,
+      status: 'Paid',
+      notes: 'Quick Renew (Same Monthly Fee)',
+      collectedBy: req.admin?._id || null,
+    });
+
+    student.feeStatus = 'Paid';
+    student.lastPaymentDate = payDate;
+    student.nextDueDate = nextDueDate;
+    await student.save();
+
+    // Reset unbilled Present cycle count upon renewal
+    await Attendance.updateMany(
+      { student: student._id, status: 'Present', billed: false },
+      { $set: { billed: true, paymentId: payment._id } }
+    );
+
+    const populatedReceipt = await Payment.findById(payment._id)
+      .populate('student', 'studentId studentName phoneNumber parentContactNumber martialArtsStyle')
+      .populate('collectedBy', 'name email dojoLocation')
+      .lean();
+
+    res.status(201).json({
+      success: true,
+      message: `Renewed ${student.feePaymentType} (AED ${amount.toFixed(2)}) for ${student.studentName}.`,
+      payment: populatedReceipt,
+      student,
     });
   } catch (error) {
     next(error);

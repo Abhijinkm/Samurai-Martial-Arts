@@ -293,4 +293,181 @@ describe('Samurai Martial Arts Academy REST API', () => {
     assert.equal(payYear.body.payment.amount, 2500);
     assert.equal(payYear.body.payment.nextDueDate.slice(0, 10), '2027-01-10');
   });
+
+  it('triggers count-based and monthly due reminders and supports 1-click same-fee renewal', async () => {
+    // 1. Attendance count student with reminderClassCount = 2
+    const countStu = await request(app)
+      .post('/api/students')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        studentName: 'Kareem Al Blooshi',
+        dateOfBirth: '2011-02-15',
+        gender: 'Male',
+        phoneNumber: '+971504445566',
+        parentContactNumber: '+971504445577',
+        martialArtsStyle: 'Muay Thai',
+        monthlyFee: 60,
+        pricePerClass: 60,
+        feePaymentType: 'Attendance Count Package',
+        reminderClassCount: 2,
+      });
+    assert.equal(countStu.status, 201);
+    const countId = countStu.body.student._id;
+
+    // 1st attended class -> upcoming reminder
+    await request(app)
+      .post('/api/attendance')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ studentId: countId, date: '2026-12-01', status: 'Present' });
+
+    const rem1 = await request(app)
+      .get('/api/fees/reminders?reminderType=count')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(rem1.status, 200);
+    const found1 = rem1.body.reminders.find((r) => String(r._id) === countId);
+    assert.equal(found1.urgency, 'upcoming');
+
+    // 2nd attended class -> due now
+    await request(app)
+      .post('/api/attendance')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ studentId: countId, date: '2026-12-02', status: 'Present' });
+
+    const rem2 = await request(app)
+      .get('/api/fees/reminders?reminderType=count')
+      .set('Authorization', `Bearer ${token}`);
+    const found2 = rem2.body.reminders.find((r) => String(r._id) === countId);
+    assert.equal(found2.urgency, 'due');
+    assert.equal(found2.amountDue, 120);
+
+    // 2. Mark reminder sent & test 1-click same-fee renewal on a 1-Month student
+    const mStu = await request(app)
+      .post('/api/students')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        studentName: 'Noura Al Mazrouei',
+        dateOfBirth: '2008-09-20',
+        gender: 'Female',
+        phoneNumber: '+971506667788',
+        parentContactNumber: '+971506667799',
+        martialArtsStyle: 'Kung Fu',
+        monthlyFee: 350,
+        feePaymentType: '1 Month Package',
+        reminderDaysBefore: 5,
+      });
+    assert.equal(mStu.status, 201);
+    const mId = mStu.body.student._id;
+
+    const sentRes = await request(app)
+      .post(`/api/fees/reminders/${mId}/mark-sent`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(sentRes.status, 200);
+    assert.ok(sentRes.body.lastReminderSentAt);
+
+    const renewRes = await request(app)
+      .post(`/api/fees/quick-renew/${mId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ paymentMethod: 'Card' });
+    assert.equal(renewRes.status, 201);
+    assert.equal(renewRes.body.payment.amount, 350);
+    assert.equal(renewRes.body.student.feeStatus, 'Paid');
+
+    // 3. Verify 1 Month Package student reaching 8 attended classes triggers automatic count reminder
+    for (let d = 1; d <= 8; d++) {
+      const attRes = await request(app)
+        .post('/api/attendance')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          studentId: mId,
+          date: `2026-12-${String(d).padStart(2, '0')}`,
+          status: 'Present',
+        });
+      assert.equal(attRes.status, 201);
+    }
+
+    const remAfter8 = await request(app)
+      .get('/api/fees/reminders')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(remAfter8.status, 200);
+    const nouraRem = remAfter8.body.reminders.find((r) => String(r._id) === mId);
+    assert.ok(nouraRem);
+    assert.equal(nouraRem.urgency, 'due');
+    assert.equal(nouraRem.unbilledClassesCount, 8);
+    assert.equal(nouraRem.amountDue, 350);
+
+    // Renewing again resets the 8-class counter back to 0
+    await request(app)
+      .post(`/api/fees/quick-renew/${mId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ paymentMethod: 'Cash' });
+
+    const remAfterRenew = await request(app)
+      .get('/api/fees/reminders')
+      .set('Authorization', `Bearer ${token}`);
+    const nouraCleared = remAfterRenew.body.reminders.find((r) => String(r._id) === mId);
+    assert.equal(nouraCleared, undefined);
+  });
+
+  it('manages Staff Salary Sheet (advances & pending) and Petty Cash ledger', async () => {
+    const createSal = await request(app)
+      .post('/api/reports/staff-salary')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        month: '2026-12',
+        staffName: 'Sensei Hiroshi',
+        role: 'Head Karate Coach',
+        monthlySalary: 5000,
+        advances: 800,
+        paidAmount: 2200,
+        paymentMethod: 'Bank Transfer',
+      });
+    assert.equal(createSal.status, 201);
+    assert.equal(createSal.body.record.pendingSalary, 2000);
+    assert.equal(createSal.body.record.status, 'Partial');
+
+    const salId = createSal.body.record._id;
+    const updSal = await request(app)
+      .put(`/api/reports/staff-salary/${salId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ paidAmount: 4200 });
+    assert.equal(updSal.status, 200);
+    assert.equal(updSal.body.record.pendingSalary, 0);
+    assert.equal(updSal.body.record.status, 'Paid');
+
+    const sheet = await request(app)
+      .get('/api/reports/staff-salary?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(sheet.status, 200);
+    assert.equal(sheet.body.summary.staffCount, 1);
+    assert.equal(sheet.body.summary.totalAdvances, 800);
+
+    await request(app)
+      .post('/api/reports/ledger')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryType: 'Petty Cash',
+        dateKey: '2026-12-01',
+        category: 'Petty Cash Top-Up',
+        cashIn: 1000,
+        amount: 0,
+      });
+
+    await request(app)
+      .post('/api/reports/ledger')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryType: 'Petty Cash',
+        dateKey: '2026-12-02',
+        category: 'Cleaning Supplies',
+        cashIn: 0,
+        amount: 150,
+      });
+
+    const ledger = await request(app)
+      .get('/api/reports/ledger?entryType=Petty%20Cash&month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(ledger.status, 200);
+    assert.equal(ledger.body.summary.netBalance, 850);
+    assert.equal(ledger.body.records[1].runningBalance, 850);
+  });
 });

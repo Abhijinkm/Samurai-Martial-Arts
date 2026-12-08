@@ -67,6 +67,17 @@ export const getPackageDefaultFee = (feePaymentType) => {
   return pkg ? pkg.defaultFee : null;
 };
 
+export const buildWhatsAppReminderUrl = (reminder) => {
+  const rawPhone = String(reminder.parentContactNumber || reminder.phoneNumber || '').replace(/[^\d]/g, '');
+  const amount = formatAED(reminder.amountDue || 0);
+  const message =
+    reminder.reminderCategory === 'count'
+      ? `As-salamu alaykum! Reminder from Samurai Martial Arts Academy (Abu Dhabi): ${reminder.studentName} (${reminder.studentId}) has attended ${reminder.unbilledClassesCount}/${reminder.reminderClassCount} classes. Payable fee: ${amount}. Thank you!`
+      : `As-salamu alaykum! Fee reminder from Samurai Martial Arts Academy (Abu Dhabi): ${reminder.studentName} (${reminder.studentId}) — ${reminder.feePaymentType} (${reminder.reason}). Amount due: ${amount}. Thank you!`;
+
+  return `https://wa.me/${rawPhone}?text=${encodeURIComponent(message)}`;
+};
+
 export const getInitials = (name = '') => {
   return name
     .split(' ')

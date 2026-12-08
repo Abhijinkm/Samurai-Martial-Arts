@@ -10,7 +10,11 @@ import {
   getCurrentMonthKey,
   getTodayDateKey,
 } from '../utils/formatters';
-import { exportReportToExcel, exportReportToPDF } from '../utils/exportReports';
+import {
+  exportFullAccountsWorkbook,
+  exportReportToExcel,
+  exportReportToPDF,
+} from '../utils/exportReports';
 import StaffSalarySheet from '../components/StaffSalarySheet';
 import ExpensePettyCashSheet from '../components/ExpensePettyCashSheet';
 
@@ -20,7 +24,7 @@ const REPORT_TABS = [
   { id: 'monthly-fees', label: 'Monthly Fee Collection' },
   { id: 'pending-fees', label: 'Pending Payments' },
   { id: 'staff-salary', label: 'Staff Salary Sheet' },
-  { id: 'ledger', label: 'Expenses & Petty Cash' },
+  { id: 'ledger', label: 'Accounts, Expenses & Petty Cash' },
 ];
 
 export default function ReportsPage() {
@@ -30,7 +34,7 @@ export default function ReportsPage() {
   const [date, setDate] = useState(getTodayDateKey());
   const [month, setMonth] = useState(getCurrentMonthKey());
   const [feeType, setFeeType] = useState('');
-  const [ledgerType, setLedgerType] = useState('Expense');
+  const [ledgerSubSheet, setLedgerSubSheet] = useState('summary');
 
   const [reportData, setReportData] = useState({ summary: {}, records: [] });
   const [loading, setLoading] = useState(true);
@@ -64,9 +68,7 @@ export default function ReportsPage() {
       } else if (activeTab === 'staff-salary') {
         res = await api.get('/reports/staff-salary', { params: { month } });
       } else {
-        res = await api.get('/reports/ledger', {
-          params: { entryType: ledgerType, month },
-        });
+        res = await api.get('/reports/workbook', { params: { month } });
       }
       setReportData(res.data);
     } catch (err) {
@@ -74,7 +76,7 @@ export default function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, date, month, feeType, ledgerType]);
+  }, [activeTab, date, month, feeType]);
 
   useEffect(() => {
     fetchReport();
@@ -84,7 +86,7 @@ export default function ReportsPage() {
   const summary = reportData.summary || {};
 
   const handleExportPDF = () => {
-    if (records.length === 0) {
+    if (activeTab !== 'ledger' && records.length === 0) {
       toast.error('No records available to export.');
       return;
     }
@@ -172,44 +174,41 @@ export default function ReportsPage() {
         filename: `staff-salary-sheet-${month}`,
       });
     } else {
-      const isPetty = ledgerType === 'Petty Cash';
+      const s = reportData.summary || {};
       exportReportToPDF({
-        title: isPetty ? 'Petty Cash Account Ledger' : 'Academy Expenses Ledger',
-        subtitle: `Month: ${month} | Entries: ${summary.entryCount || 0} | Total Out: ${formatAED(
-          summary.totalOut
+        title: `Accounts Workbook Summary (${month})`,
+        subtitle: `Income: ${formatAED(s.totalDailyIncome)} | Outflows: ${formatAED(
+          s.totalOperatingOutflows
+        )} | Net Profit: ${formatAED(s.netProfit)} | Petty Cash Closing: ${formatAED(
+          s.pettyClosingBalance
         )}`,
-        columns: isPetty
-          ? ['#', 'Date', 'Voucher', 'Category', 'Party', 'Cash In', 'Cash Out', 'Balance']
-          : ['#', 'Date', 'Voucher', 'Category', 'Vendor', 'Description', 'Amount'],
-        rows: records.map((r, i) =>
-          isPetty
-            ? [
-                i + 1,
-                r.dateKey,
-                r.voucherNo || '-',
-                r.category,
-                r.partyName || '-',
-                formatAED(r.cashIn || 0),
-                formatAED(r.amount || 0),
-                formatAED(r.runningBalance || 0),
-              ]
-            : [
-                i + 1,
-                r.dateKey,
-                r.voucherNo || '-',
-                r.category,
-                r.partyName || '-',
-                r.description || '-',
-                formatAED(r.amount || 0),
-              ]
-        ),
-        filename: `${isPetty ? 'petty-cash' : 'expenses'}-${month}`,
+        columns: ['Account / Line Item', 'Amount (AED)'],
+        rows: [
+          ['Total Daily Income', formatAED(s.totalDailyIncome)],
+          ['Total Coach / Staff Salaries', formatAED(s.totalCoachSalaries)],
+          ['General Daily Expenses', formatAED(s.generalDailyExpenses)],
+          ['Cleaning Expenses', formatAED(s.totalCleaning)],
+          ['Maintenance Expenses', formatAED(s.totalMaintenance)],
+          ['Total Operating Outflows', formatAED(s.totalOperatingOutflows)],
+          ['Net Operating Profit / (Loss)', formatAED(s.netProfit)],
+          ['Petty Cash Opening Balance', formatAED(s.pettyOpeningBalance)],
+          ['Petty Cash In', formatAED(s.pettyCashIn)],
+          ['Petty Cash Out', formatAED(s.pettyCashOut)],
+          ['Petty Cash Closing Balance', formatAED(s.pettyClosingBalance)],
+        ],
+        filename: `samurai-accounts-summary-${month}`,
       });
     }
     toast.success('PDF report downloaded.');
   };
 
   const handleExportExcel = () => {
+    if (activeTab === 'ledger') {
+      exportFullAccountsWorkbook(reportData, month);
+      toast.success('Full 6-sheet Excel workbook downloaded.');
+      return;
+    }
+
     if (records.length === 0) {
       toast.error('No records available to export.');
       return;
@@ -285,36 +284,6 @@ export default function ReportsPage() {
           Status: r.status,
         })),
         filename: `staff-salary-sheet-${month}`,
-      });
-    } else {
-      const isPetty = ledgerType === 'Petty Cash';
-      exportReportToExcel({
-        sheetName: isPetty ? 'Petty Cash Account' : 'Expenses',
-        data: records.map((r, i) =>
-          isPetty
-            ? {
-                Row: i + 1,
-                Date: r.dateKey,
-                VoucherNo: r.voucherNo,
-                Category: r.category,
-                PaidToOrSource: r.partyName,
-                Description: r.description,
-                CashInAED: r.cashIn || 0,
-                CashOutAED: r.amount || 0,
-                RunningBalanceAED: r.runningBalance || 0,
-              }
-            : {
-                Row: i + 1,
-                Date: r.dateKey,
-                VoucherNo: r.voucherNo,
-                Category: r.category,
-                Vendor: r.partyName,
-                Description: r.description,
-                Source: r.paymentSource,
-                AmountAED: r.amount || 0,
-              }
-        ),
-        filename: `${isPetty ? 'petty-cash' : 'expenses'}-${month}`,
       });
     }
     toast.success('Excel spreadsheet downloaded.');
@@ -462,12 +431,10 @@ export default function ReportsPage() {
               {activeTab === 'ledger' && (
                 <>
                   <p className="text-zinc-400">
-                    Entries: {summary.entryCount || 0} ({ledgerType})
+                    Income: {formatAED(summary.totalDailyIncome || 0)} | Outflows: {formatAED(summary.totalOperatingOutflows || 0)}
                   </p>
                   <p className="font-mono font-bold text-gold-300">
-                    {ledgerType === 'Petty Cash'
-                      ? `Balance: ${formatAED(summary.netBalance || 0)}`
-                      : `Total: ${formatAED(summary.totalOut || 0)}`}
+                    Net Profit: {formatAED(summary.netProfit || 0)} • Petty Cash: {formatAED(summary.pettyClosingBalance || 0)}
                   </p>
                 </>
               )}
@@ -487,11 +454,10 @@ export default function ReportsPage() {
         />
       ) : activeTab === 'ledger' ? (
         <ExpensePettyCashSheet
-          entryType={ledgerType}
-          onChangeEntryType={setLedgerType}
+          subSheet={ledgerSubSheet}
+          onChangeSubSheet={setLedgerSubSheet}
           month={month}
-          records={records}
-          summary={summary}
+          workbookData={reportData}
           loading={loading}
           onReload={fetchReport}
         />

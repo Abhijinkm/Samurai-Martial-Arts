@@ -4,7 +4,7 @@ const accountEntrySchema = new mongoose.Schema(
   {
     entryType: {
       type: String,
-      enum: ['Expense', 'Petty Cash'],
+      enum: ['Income', 'Expense', 'Cleaning & Maintenance', 'Petty Cash', 'Petty Cash Opening'],
       required: true,
       index: true,
     },
@@ -30,12 +30,27 @@ const accountEntrySchema = new mongoose.Schema(
       required: [true, 'Category is required'],
       trim: true,
     },
+    subType: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     partyName: {
       type: String,
       default: '',
       trim: true,
     },
     description: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    status: {
+      type: String,
+      default: 'Completed',
+      trim: true,
+    },
+    nextDueDate: {
       type: String,
       default: '',
       trim: true,

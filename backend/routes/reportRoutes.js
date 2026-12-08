@@ -12,9 +12,11 @@ import {
   deleteAccountEntry,
   deleteStaffSalaryRow,
   getAccountLedger,
+  getAccountsWorkbookData,
   getStaffSalarySheet,
   updateAccountEntry,
   updateStaffSalaryRow,
+  upsertPettyCashOpening,
 } from '../controllers/salaryLedgerController.js';
 import { protect } from '../middleware/authMiddleware.js';
 
@@ -34,9 +36,11 @@ router.post('/staff-salary/copy-previous', copyPreviousMonthSalaries);
 router.put('/staff-salary/:id', updateStaffSalaryRow);
 router.delete('/staff-salary/:id', deleteStaffSalaryRow);
 
-// Expenses & Separate Petty Cash Ledger
+// Expenses, Cleaning & Maintenance, Income & Separate Petty Cash Ledger
+router.get('/workbook', getAccountsWorkbookData);
 router.get('/ledger', getAccountLedger);
 router.post('/ledger', createAccountEntry);
+router.post('/ledger/petty-opening', upsertPettyCashOpening);
 router.put('/ledger/:id', updateAccountEntry);
 router.delete('/ledger/:id', deleteAccountEntry);
 

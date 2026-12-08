@@ -469,5 +469,33 @@ describe('Samurai Martial Arts Academy REST API', () => {
     assert.equal(ledger.status, 200);
     assert.equal(ledger.body.summary.netBalance, 850);
     assert.equal(ledger.body.records[1].runningBalance, 850);
+
+    // Petty Cash Opening Balance + Cleaning & Maintenance + Full Workbook Summary
+    const openRes = await request(app)
+      .post('/api/reports/ledger/petty-opening')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ month: '2026-12', openingBalance: 2000 });
+    assert.equal(openRes.status, 200);
+
+    await request(app)
+      .post('/api/reports/ledger')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryType: 'Cleaning & Maintenance',
+        dateKey: '2026-12-03',
+        subType: 'Cleaning',
+        category: 'Cleaning',
+        description: 'Tatami Mats Sanitization',
+        amount: 320,
+      });
+
+    const wbRes = await request(app)
+      .get('/api/reports/workbook?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(wbRes.status, 200);
+    assert.equal(wbRes.body.summary.pettyOpeningBalance, 2000);
+    assert.equal(wbRes.body.summary.pettyClosingBalance, 2850);
+    assert.equal(wbRes.body.summary.totalCleaning, 320);
+    assert.equal(wbRes.body.summary.totalCoachSalaries, 5000);
   });
 });

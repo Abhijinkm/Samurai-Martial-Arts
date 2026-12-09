@@ -178,19 +178,16 @@ export const exportFullAccountsWorkbook = (wbData, month) => {
     ['SAMURAI MARTIAL ARTS ACADEMY'],
     ['PETTY CASH ACCOUNT (SEPARATE ACCOUNT) | Abu Dhabi, United Arab Emirates'],
     [],
-    ['OPENING PETTY CASH BALANCE (BROUGHT FORWARD)', '', '', '', '', '', '', s.pettyOpeningBalance || 0],
-    ['Date', 'Voucher #', 'Petty Cash Category', 'Paid To / Source', 'Description', 'Cash In / Top-Up (AED)', 'Cash Out / Expense (AED)', 'Running Balance (AED)'],
+    ['OPENING PETTY CASH BALANCE (BROUGHT FORWARD)', '', '', '', s.pettyOpeningBalance || 0],
+    ['Date', 'Description', 'Cash In / Top-Up (AED)', 'Cash Out / Expense (AED)', 'Running Balance (AED)'],
     ...(wbData.pettyCash || []).map((r) => [
       r.dateKey,
-      r.voucherNo || '',
-      r.category || '',
-      r.partyName || '',
       r.description || '',
       r.cashIn || 0,
       r.amount || 0,
       r.runningBalance || 0,
     ]),
-    ['PETTY CASH TOTALS & CLOSING BALANCE (AED)', '', '', '', '', s.pettyCashIn || 0, s.pettyCashOut || 0, s.pettyClosingBalance || 0],
+    ['PETTY CASH TOTALS & CLOSING BALANCE (AED)', '', s.pettyCashIn || 0, s.pettyCashOut || 0, s.pettyClosingBalance || 0],
   ];
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(pcRows), 'Petty Cash Account');
 

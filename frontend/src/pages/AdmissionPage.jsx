@@ -22,7 +22,6 @@ export default function AdmissionPage() {
     dateOfBirth: '',
     gender: 'Male',
     phoneNumber: '',
-    parentContactNumber: '',
     joiningDate: getTodayDateKey(),
     martialArtsStyle: '',
     monthlyFee: '350',
@@ -163,13 +162,13 @@ export default function AdmissionPage() {
           </div>
 
           <div>
-            <label className="samurai-label">Date of Birth *</label>
+            <label className="samurai-label">Date of Birth</label>
             <input
               type="date"
-              required
               value={form.dateOfBirth}
+              onClick={(e) => e.currentTarget.showPicker?.()}
               onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
-              className="samurai-input"
+              className="samurai-input cursor-pointer [color-scheme:dark]"
             />
           </div>
 
@@ -194,18 +193,6 @@ export default function AdmissionPage() {
               placeholder="+971 50 123 4567"
               value={form.phoneNumber}
               onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
-              className="samurai-input"
-            />
-          </div>
-
-          <div>
-            <label className="samurai-label">Parent Contact Number *</label>
-            <input
-              type="tel"
-              required
-              placeholder="+971 55 987 6543"
-              value={form.parentContactNumber}
-              onChange={(e) => setForm({ ...form, parentContactNumber: e.target.value })}
               className="samurai-input"
             />
           </div>

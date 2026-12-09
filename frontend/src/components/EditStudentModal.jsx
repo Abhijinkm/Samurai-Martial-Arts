@@ -22,7 +22,6 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
       dateOfBirth: toInputDate(student.dateOfBirth),
       gender: student.gender || 'Male',
       phoneNumber: student.phoneNumber || '',
-      parentContactNumber: student.parentContactNumber || '',
       joiningDate: toInputDate(student.joiningDate),
       martialArtsStyle: student.martialArtsStyle || '',
       monthlyFee: student.monthlyFee ?? 0,
@@ -129,10 +128,10 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
               <label className="samurai-label">Date of Birth</label>
               <input
                 type="date"
-                required
                 value={form.dateOfBirth || ''}
+                onClick={(e) => e.currentTarget.showPicker?.()}
                 onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
-                className="samurai-input"
+                className="samurai-input cursor-pointer [color-scheme:dark]"
               />
             </div>
             <div>
@@ -164,16 +163,6 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
                 required
                 value={form.phoneNumber || ''}
                 onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
-                className="samurai-input"
-              />
-            </div>
-            <div>
-              <label className="samurai-label">Parent Contact Number</label>
-              <input
-                type="text"
-                required
-                value={form.parentContactNumber || ''}
-                onChange={(e) => setForm({ ...form, parentContactNumber: e.target.value })}
                 className="samurai-input"
               />
             </div>

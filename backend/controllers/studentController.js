@@ -98,10 +98,10 @@ export const createStudent = async (req, res, next) => {
       studentId,
       studentName,
       profilePhoto,
-      dateOfBirth: new Date(dateOfBirth),
+      dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
       gender,
       phoneNumber,
-      parentContactNumber,
+      parentContactNumber: parentContactNumber || '',
       address: address || '',
       joiningDate: joinDt,
       martialArtsStyle,
@@ -307,8 +307,10 @@ export const updateStudent = async (req, res, next) => {
           field === 'reminderDaysBefore'
         ) {
           student[field] = Number(req.body[field]);
-        } else if (field === 'dateOfBirth' || field === 'joiningDate') {
-          student[field] = new Date(req.body[field]);
+        } else if (field === 'dateOfBirth') {
+          student[field] = req.body[field] ? new Date(req.body[field]) : null;
+        } else if (field === 'joiningDate') {
+          student[field] = req.body[field] ? new Date(req.body[field]) : student[field];
         } else {
           student[field] = req.body[field];
         }

@@ -261,7 +261,6 @@ export default function ReportsPage() {
           StudentID: r.studentId,
           StudentName: r.studentName,
           Phone: r.phoneNumber,
-          ParentContact: r.parentContactNumber,
           Package: r.feePaymentType,
           DueStatus: r.dueStatus,
           PendingAED: r.pendingAmount,

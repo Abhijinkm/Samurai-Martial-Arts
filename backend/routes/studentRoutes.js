@@ -27,15 +27,10 @@ router
     uploadStudentPhoto.single('profilePhoto'),
     [
       body('studentName').trim().notEmpty().withMessage('Student name is required.'),
-      body('dateOfBirth').notEmpty().withMessage('Date of birth is required.'),
       body('gender')
         .isIn(['Male', 'Female', 'Other'])
         .withMessage('Gender must be Male, Female, or Other.'),
       body('phoneNumber').trim().notEmpty().withMessage('Phone number is required.'),
-      body('parentContactNumber')
-        .trim()
-        .notEmpty()
-        .withMessage('Parent contact number is required.'),
       body('martialArtsStyle')
         .trim()
         .notEmpty()

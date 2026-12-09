@@ -135,11 +135,12 @@ export default function StudentProfilePage() {
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-zinc-400">
                 <span className="inline-flex items-center gap-1.5">
                   <Phone className="h-3.5 w-3.5 text-gold-500" />
-                  {student.phoneNumber} (Parent: {student.parentContactNumber})
+                  {student.phoneNumber}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5 text-gold-500" />
-                  Admission Date: {formatDate(student.joiningDate)} | DOB: {formatDate(student.dateOfBirth)} ({student.gender})
+                  Admission Date: {formatDate(student.joiningDate)}
+                  {student.dateOfBirth ? ` | DOB: ${formatDate(student.dateOfBirth)}` : ''} ({student.gender})
                 </span>
               </div>
             </div>

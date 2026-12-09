@@ -21,7 +21,7 @@ const studentSchema = new mongoose.Schema(
     },
     dateOfBirth: {
       type: Date,
-      required: [true, 'Date of birth is required'],
+      default: null,
     },
     gender: {
       type: String,
@@ -35,7 +35,7 @@ const studentSchema = new mongoose.Schema(
     },
     parentContactNumber: {
       type: String,
-      required: [true, 'Parent contact number is required'],
+      default: '',
       trim: true,
     },
     address: {

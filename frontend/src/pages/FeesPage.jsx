@@ -586,7 +586,7 @@ export default function FeesPage() {
                                 {rem.studentName}
                               </Link>
                               <p className="font-mono text-xs text-gold-400">{rem.studentId}</p>
-                              <p className="text-[11px] text-zinc-500">{rem.parentContactNumber || rem.phoneNumber}</p>
+                              <p className="text-[11px] text-zinc-500">{rem.phoneNumber}</p>
                             </div>
                           </div>
                         </td>
@@ -730,7 +730,6 @@ export default function FeesPage() {
                         </td>
                         <td className="px-4 py-3.5 text-xs text-zinc-300">
                           <p>{item.phoneNumber}</p>
-                          <p className="text-zinc-500">Parent: {item.parentContactNumber}</p>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-zinc-300">
                           {item.feePaymentType}

@@ -98,9 +98,6 @@ export default function ExpensePettyCashSheet({
 
   const [pettyDraft, setPettyDraft] = useState({
     dateKey: getTodayDateKey(),
-    voucherNo: '',
-    category: PETTY_CATEGORIES[0],
-    partyName: '',
     description: '',
     cashIn: '0',
     amount: '',
@@ -918,7 +915,7 @@ export default function ExpensePettyCashSheet({
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-zinc-700 bg-amber-500/10">
-                  <td colSpan="7" className="border-r border-zinc-800 px-4 py-2.5 text-right font-bold uppercase tracking-wider text-amber-300">
+                  <td colSpan="4" className="border-r border-zinc-800 px-4 py-2.5 text-right font-bold uppercase tracking-wider text-amber-300">
                     OPENING PETTY CASH BALANCE (BROUGHT FORWARD)
                   </td>
                   <td colSpan="2" className="border-r border-zinc-800 px-3 py-2">
@@ -950,17 +947,11 @@ export default function ExpensePettyCashSheet({
                   <th className="border-r border-zinc-800 px-3 py-1.5 text-center">C</th>
                   <th className="border-r border-zinc-800 px-3 py-1.5 text-center">D</th>
                   <th className="border-r border-zinc-800 px-3 py-1.5 text-center">E</th>
-                  <th className="border-r border-zinc-800 px-3 py-1.5 text-center">F</th>
-                  <th className="border-r border-zinc-800 px-3 py-1.5 text-center">G</th>
-                  <th className="border-r border-zinc-800 px-3 py-1.5 text-center">H</th>
-                  <th className="px-3 py-1.5 text-center">I</th>
+                  <th className="px-3 py-1.5 text-center">F</th>
                 </tr>
                 <tr className="border-b border-zinc-700 bg-obsidian-800 text-[11px] font-bold uppercase tracking-wider text-gold-300">
                   <th className="border-r border-zinc-700 px-2 py-3 text-center text-zinc-400">Row</th>
                   <th className="border-r border-zinc-700 px-3 py-3">Date</th>
-                  <th className="border-r border-zinc-700 px-3 py-3">Voucher #</th>
-                  <th className="border-r border-zinc-700 px-3 py-3">Petty Cash Category</th>
-                  <th className="border-r border-zinc-700 px-3 py-3">Paid To / Source</th>
                   <th className="border-r border-zinc-700 px-3 py-3">Description</th>
                   <th className="border-r border-zinc-700 px-3 py-3 text-right">Cash In / Top-Up</th>
                   <th className="border-r border-zinc-700 px-3 py-3 text-right">Cash Out / Expense</th>
@@ -975,10 +966,7 @@ export default function ExpensePettyCashSheet({
                       {idx + 1}
                     </td>
                     <td className="border-r border-zinc-800 px-3 py-2.5 font-mono text-zinc-300">{r.dateKey}</td>
-                    <td className="border-r border-zinc-800 px-3 py-2.5 font-mono text-gold-400">{r.voucherNo || '—'}</td>
-                    <td className="border-r border-zinc-800 px-3 py-2.5 text-zinc-200">{r.category}</td>
-                    <td className="border-r border-zinc-800 px-3 py-2.5 text-zinc-300">{r.partyName || '—'}</td>
-                    <td className="border-r border-zinc-800 px-3 py-2.5 text-zinc-400">{r.description || '—'}</td>
+                    <td className="border-r border-zinc-800 px-3 py-2.5 text-zinc-300">{r.description || '—'}</td>
                     <td className="border-r border-zinc-800 px-3 py-2.5 text-right font-mono text-emerald-400">
                       {formatAED(r.cashIn || 0)}
                     </td>
@@ -1007,35 +995,6 @@ export default function ExpensePettyCashSheet({
                       onClick={(e) => e.currentTarget.showPicker?.()}
                       onChange={(e) => setPettyDraft({ ...pettyDraft, dateKey: e.target.value })}
                       className="samurai-input cursor-pointer py-1.5 text-xs [color-scheme:dark]"
-                    />
-                  </td>
-                  <td className="border-r border-zinc-800 px-2 py-2">
-                    <input
-                      type="text"
-                      placeholder="PCV #"
-                      value={pettyDraft.voucherNo}
-                      onChange={(e) => setPettyDraft({ ...pettyDraft, voucherNo: e.target.value })}
-                      className="samurai-input py-1.5 text-xs"
-                    />
-                  </td>
-                  <td className="border-r border-zinc-800 px-2 py-2">
-                    <select
-                      value={pettyDraft.category}
-                      onChange={(e) => setPettyDraft({ ...pettyDraft, category: e.target.value })}
-                      className="samurai-input py-1.5 text-xs"
-                    >
-                      {PETTY_CATEGORIES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="border-r border-zinc-800 px-2 py-2">
-                    <input
-                      type="text"
-                      placeholder="Paid To / Source"
-                      value={pettyDraft.partyName}
-                      onChange={(e) => setPettyDraft({ ...pettyDraft, partyName: e.target.value })}
-                      className="samurai-input py-1.5 text-xs"
                     />
                   </td>
                   <td className="border-r border-zinc-800 px-2 py-2">
@@ -1078,12 +1037,14 @@ export default function ExpensePettyCashSheet({
                       disabled={adding}
                       onClick={() =>
                         addLedgerRow(
-                          { ...pettyDraft, entryType: 'Petty Cash' },
+                          {
+                            ...pettyDraft,
+                            entryType: 'Petty Cash',
+                            category: Number(pettyDraft.cashIn || 0) > 0 ? 'Petty Cash Top-Up' : 'Petty Cash',
+                          },
                           () =>
                             setPettyDraft((p) => ({
                               ...p,
-                              voucherNo: '',
-                              partyName: '',
                               description: '',
                               cashIn: '0',
                               amount: '',
@@ -1100,7 +1061,7 @@ export default function ExpensePettyCashSheet({
               <tfoot>
                 <tr className="border-t-2 border-amber-500/40 bg-amber-500/10 font-mono text-xs font-bold">
                   <td className="border-r border-zinc-800 px-2 py-3 text-center text-amber-400">Σ</td>
-                  <td colSpan="5" className="border-r border-zinc-800 px-3 py-3 text-amber-300">
+                  <td colSpan="2" className="border-r border-zinc-800 px-3 py-3 text-amber-300">
                     PETTY CASH TOTALS & CLOSING BALANCE (AED) — COUNT: {pettyCash.length}
                   </td>
                   <td className="border-r border-zinc-800 px-3 py-3 text-right text-emerald-400">

@@ -68,7 +68,7 @@ export const getPackageDefaultFee = (feePaymentType) => {
 };
 
 export const buildWhatsAppReminderUrl = (reminder) => {
-  const rawPhone = String(reminder.parentContactNumber || reminder.phoneNumber || '').replace(/[^\d]/g, '');
+  const rawPhone = String(reminder.phoneNumber || reminder.parentContactNumber || '').replace(/[^\d]/g, '');
   const amount = formatAED(reminder.amountDue || 0);
   const message =
     reminder.reminderCategory === 'count'

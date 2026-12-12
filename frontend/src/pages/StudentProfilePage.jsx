@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import api from '../api/client';
 import StudentAvatar from '../components/StudentAvatar';
 import EditStudentModal from '../components/EditStudentModal';
+import EditAttendanceModal from '../components/EditAttendanceModal';
 import ConfirmModal from '../components/ConfirmModal';
 import CollectPaymentModal from '../components/CollectPaymentModal';
 import ReceiptModal from '../components/ReceiptModal';
@@ -33,6 +34,7 @@ export default function StudentProfilePage() {
   const [deleting, setDeleting] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const [editingAttendance, setEditingAttendance] = useState(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -227,20 +229,9 @@ export default function StudentProfilePage() {
                 >
                   <div>
                     <p className="font-mono font-semibold text-zinc-200">{att.dateKey}</p>
+                    {att.remarks && <p className="text-[11px] text-zinc-400">{att.remarks}</p>}
                   </div>
                   <div className="flex items-center gap-2">
-                    {student.feePaymentType === 'Attendance Count Package' &&
-                      att.status === 'Present' && (
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                            att.billed
-                              ? 'bg-zinc-800 text-zinc-400'
-                              : 'bg-amber-500/15 text-amber-300'
-                          }`}
-                        >
-                          {att.billed ? 'Billed' : 'Unbilled'}
-                        </span>
-                      )}
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                         att.status === 'Present'
@@ -255,6 +246,24 @@ export default function StudentProfilePage() {
                       )}
                       {att.status}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingAttendance({
+                          _id: att._id,
+                          studentName: student.studentName,
+                          studentId: student.studentId,
+                          dateKey: att.dateKey,
+                          status: att.status,
+                          remarks: att.remarks || '',
+                          billed: att.billed,
+                        })
+                      }
+                      className="rounded-lg border border-zinc-800 bg-obsidian-900 p-1.5 text-zinc-400 hover:border-gold-500/40 hover:text-gold-300"
+                      title="Edit Attendance"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -339,6 +348,13 @@ export default function StudentProfilePage() {
       />
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+
+      <EditAttendanceModal
+        open={Boolean(editingAttendance)}
+        record={editingAttendance}
+        onClose={() => setEditingAttendance(null)}
+        onSaved={() => loadProfile()}
+      />
     </div>
   );
 }

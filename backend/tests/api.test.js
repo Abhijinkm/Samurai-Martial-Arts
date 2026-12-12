@@ -498,4 +498,162 @@ describe('Samurai Martial Arts Academy REST API', () => {
     assert.equal(wbRes.body.summary.totalCleaning, 320);
     assert.equal(wbRes.body.summary.totalCoachSalaries, 5000);
   });
+
+  it('triggers 1-month fee reminder after 1 month passes even with fewer than 8 classes', async () => {
+    const pastJoin = new Date();
+    pastJoin.setUTCMonth(pastJoin.getUTCMonth() - 2);
+    const pastJoinStr = pastJoin.toISOString().slice(0, 10);
+
+    const createRes = await request(app)
+      .post('/api/students')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        studentName: 'Tariq Al Dhaheri',
+        gender: 'Male',
+        phoneNumber: '+971507778899',
+        joiningDate: pastJoinStr,
+        martialArtsStyle: 'Karate',
+        monthlyFee: 350,
+        pricePerClass: 60,
+        feePaymentType: 'Attendance Count Package',
+        reminderClassCount: 8,
+      });
+    assert.equal(createRes.status, 201);
+    const tid = createRes.body.student._id;
+    assert.ok(createRes.body.student.nextDueDate);
+
+    // Attend only 3 classes (< 8), but 1 month duration has passed
+    for (let d = 1; d <= 3; d++) {
+      const att = await request(app)
+        .post('/api/attendance')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          studentId: tid,
+          date: `2026-12-${String(d).padStart(2, '0')}`,
+          status: 'Present',
+        });
+      assert.equal(att.status, 201);
+    }
+
+    const remRes = await request(app)
+      .get('/api/fees/reminders')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(remRes.status, 200);
+    const tariqRem = remRes.body.reminders.find((r) => String(r._id) === tid);
+    assert.ok(tariqRem);
+    assert.equal(tariqRem.urgency, 'due');
+    assert.equal(tariqRem.reminderCategory, 'monthly');
+    assert.equal(tariqRem.amountDue, 180);
+
+    // Collecting fee resets the 1-month cycle and clears the reminder
+    const collectRes = await request(app)
+      .post('/api/fees/collect')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        studentId: tid,
+        paymentMethod: 'Cash',
+        pricePerClass: 60,
+      });
+    assert.equal(collectRes.status, 201);
+
+    const afterCollect = await request(app)
+      .get('/api/fees/reminders')
+      .set('Authorization', `Bearer ${token}`);
+    const cleared = afterCollect.body.reminders.find((r) => String(r._id) === tid);
+    assert.equal(cleared, undefined);
+
+    // Legacy student saved with reminderMode='count' and nextDueDate=null whose joiningDate was >1 month ago still shows
+    const legacyStu = await Student.create({
+      studentId: 'SMAA-2026-9999',
+      studentName: 'Legacy Count Student',
+      gender: 'Male',
+      phoneNumber: '+971508889900',
+      joiningDate: pastJoin,
+      martialArtsStyle: 'Karate',
+      monthlyFee: 350,
+      pricePerClass: 60,
+      feePaymentType: 'Attendance Count Package',
+      reminderMode: 'count',
+      reminderClassCount: 8,
+      nextDueDate: null,
+      status: 'Active',
+    });
+
+    const legacyRemRes = await request(app)
+      .get('/api/fees/reminders')
+      .set('Authorization', `Bearer ${token}`);
+    const legacyFound = legacyRemRes.body.reminders.find(
+      (r) => String(r._id) === String(legacyStu._id)
+    );
+    assert.ok(legacyFound);
+    assert.equal(legacyFound.urgency, 'due');
+    assert.equal(legacyFound.reminderCategory, 'monthly');
+  });
+
+  it('edits attendance status, date, remarks and deletes unbilled attendance safely', async () => {
+    const stuRes = await request(app)
+      .post('/api/students')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        studentName: 'Faisal Al Qasimi',
+        gender: 'Male',
+        phoneNumber: '+971509991122',
+        martialArtsStyle: 'Karate',
+        monthlyFee: 350,
+        feePaymentType: '1 Month Package',
+      });
+    assert.equal(stuRes.status, 201);
+    const sid = stuRes.body.student._id;
+
+    const mark1 = await request(app)
+      .post('/api/attendance')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ studentId: sid, date: '2026-12-05', status: 'Present', remarks: 'Morning' });
+    assert.equal(mark1.status, 201);
+    const attId1 = mark1.body.attendance._id;
+
+    const mark2 = await request(app)
+      .post('/api/attendance')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ studentId: sid, date: '2026-12-06', status: 'Present' });
+    assert.equal(mark2.status, 201);
+
+    // Moving attId1 onto a date already marked (2026-12-06) returns 409
+    const dupMove = await request(app)
+      .put(`/api/attendance/${attId1}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ date: '2026-12-06', status: 'Absent' });
+    assert.equal(dupMove.status, 409);
+
+    // Edit status, date, and remarks cleanly
+    const updRes = await request(app)
+      .put(`/api/attendance/${attId1}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ date: '2026-12-07', status: 'Absent', remarks: 'Corrected date & status' });
+    assert.equal(updRes.status, 200);
+    assert.equal(updRes.body.attendance.dateKey, '2026-12-07');
+    assert.equal(updRes.body.attendance.status, 'Absent');
+    assert.equal(updRes.body.attendance.remarks, 'Corrected date & status');
+
+    // Monthly view exposes _id and remarks for editing
+    const monthly = await request(app)
+      .get('/api/attendance/monthly?month=2026-12')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(monthly.status, 200);
+    const row = monthly.body.records.find((r) => String(r.student._id) === sid);
+    const dayEntry = row.days.find((d) => d.dateKey === '2026-12-07');
+    assert.ok(dayEntry._id);
+    assert.equal(dayEntry.remarks, 'Corrected date & status');
+
+    // Delete unbilled attendance entry
+    const delRes = await request(app)
+      .delete(`/api/attendance/${attId1}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(delRes.status, 200);
+
+    const histAfter = await request(app)
+      .get(`/api/attendance/student/${sid}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(histAfter.body.records.some((r) => String(r._id) === attId1), false);
+  });
 });

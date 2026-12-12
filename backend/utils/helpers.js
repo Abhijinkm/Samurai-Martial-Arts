@@ -1,5 +1,6 @@
 import Counter from '../models/Counter.js';
 import Student from '../models/Student.js';
+import { getPackageMonths } from '../config/constants.js';
 
 /**
  * Generates an atomic Student ID in format SMAA-YYYY-XXXX.
@@ -73,6 +74,47 @@ export const getMonthBoundaries = (monthStr) => {
   const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
   const end = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
   return { year, month, monthKey, start, end };
+};
+
+/**
+ * Adds calendar months to a Date at UTC while clamping day-of-month (e.g. Oct 31 + 1m -> Nov 30).
+ */
+export const addMonths = (dateObj, months = 1) => {
+  const src = new Date(dateObj);
+  const year = src.getUTCFullYear();
+  const month = src.getUTCMonth() + months;
+  const day = src.getUTCDate();
+  const lastDayOfTarget = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const d = new Date(src);
+  d.setUTCDate(1);
+  d.setUTCMonth(month);
+  d.setUTCDate(Math.min(day, lastDayOfTarget));
+  return d;
+};
+
+/**
+ * Normalizes a Date or date string to UTC midnight for day-level comparisons.
+ */
+export const toUtcDayStart = (dateValue) => {
+  if (!dateValue) return null;
+  const dt = new Date(dateValue);
+  if (Number.isNaN(dt.getTime())) return null;
+  return new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()));
+};
+
+/**
+ * Resolves a student's effective due date; falls back to package duration (1 month for
+ * Attendance Count Package, or package months for subscriptions) from lastPaymentDate/joiningDate.
+ */
+export const getEffectiveDueDate = (student) => {
+  if (student?.nextDueDate) return new Date(student.nextDueDate);
+  const anchor = student?.lastPaymentDate || student?.joiningDate;
+  if (!anchor) return null;
+  const months =
+    student?.feePaymentType === 'Attendance Count Package'
+      ? 1
+      : getPackageMonths(student?.feePaymentType);
+  return addMonths(anchor, months);
 };
 
 /**

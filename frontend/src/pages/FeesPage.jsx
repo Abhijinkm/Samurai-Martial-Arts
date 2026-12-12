@@ -428,8 +428,8 @@ export default function FeesPage() {
                             <p className="font-mono text-zinc-200">
                               {formatAED(st.pricePerClass)} / class
                             </p>
-                            <p className="text-zinc-400">
-                              {st.unbilledClassesCount} unbilled class(es)
+                            <p className="text-[11px] text-zinc-400">
+                              {st.unbilledClassesCount || 0} / {st.reminderClassCount || 8} classes (1 Month)
                             </p>
                           </div>
                         )}
@@ -439,14 +439,15 @@ export default function FeesPage() {
                           className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
                             st.computedFeeStatus === 'Paid'
                               ? 'bg-emerald-500/15 text-emerald-400'
-                              : st.computedFeeStatus === 'Expired'
+                              : st.computedFeeStatus === 'Expired' ||
+                                st.computedFeeStatus === 'Due (1 Month)'
                               ? 'bg-rose-500/15 text-rose-400'
                               : 'bg-amber-500/15 text-amber-400'
                           }`}
                         >
                           {st.computedFeeStatus}
                         </span>
-                        {st.nextDueDate && isSubscriptionPackage(st.feePaymentType) && (
+                        {st.nextDueDate && (
                           <p className="mt-1 text-[11px] text-zinc-500">
                             Next Due: {formatDate(st.nextDueDate)}
                           </p>
@@ -596,11 +597,16 @@ export default function FeesPage() {
                           </span>
                           <p className="mt-1 text-zinc-400">
                             {rem.reminderCategory === 'count'
-                              ? `Threshold: Every ${rem.reminderClassCount} classes`
+                              ? `Threshold: Every ${rem.reminderClassCount} classes (1 Month)`
                               : rem.nextDueDate
                               ? `Due Date: ${formatDate(rem.nextDueDate)}`
                               : 'First payment due'}
                           </p>
+                          {rem.reminderCategory === 'count' && rem.nextDueDate && (
+                            <p className="text-[11px] text-zinc-500">
+                              1-Month Due: {formatDate(rem.nextDueDate)}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-xs">
                           <span

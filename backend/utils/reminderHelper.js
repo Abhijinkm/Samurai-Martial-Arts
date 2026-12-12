@@ -1,14 +1,20 @@
 import Student from '../models/Student.js';
 import Attendance from '../models/Attendance.js';
-import { normalizeDateKey, syncExpiredMonthlyFees } from './helpers.js';
+import {
+  getEffectiveDueDate,
+  normalizeDateKey,
+  syncExpiredMonthlyFees,
+  toUtcDayStart,
+} from './helpers.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Computes active fee reminders for both:
  * 1) Class-count-based due triggers (when unbilled Present classes >= reminderClassCount, default 8)
- *    — works for Attendance Count Package AND subscription/monthly packages with count or both mode.
- * 2) Calendar due-date triggers (upcoming within reminderDaysBefore or overdue/expired nextDueDate).
+ *    — 8 classes = 1 month duration.
+ * 2) Calendar 1-month / package due-date triggers (when 1 month or package duration completes,
+ *    or within reminderDaysBefore upcoming window) — active for both Subscription & Attendance Count packages.
  */
 export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
   await syncExpiredMonthlyFees();
@@ -39,13 +45,16 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
 
   for (const s of activeStudents) {
     const isAttendancePkg = s.feePaymentType === 'Attendance Count Package';
-    const mode = isAttendancePkg ? 'count' : s.reminderMode || 'both';
+    const mode = s.reminderMode || 'both';
     const count = unbilledMap.get(String(s._id)) || 0;
     const threshold = Number(s.reminderClassCount) > 0 ? Number(s.reminderClassCount) : 8;
     const rate = s.pricePerClass || s.monthlyFee || 0;
+    const effectiveDue = getEffectiveDueDate(s);
+    const nextDueStart = toUtcDayStart(effectiveDue);
+    const attendanceAmountDue = count > 0 ? count * rate : s.monthlyFee || 0;
     const amountDue = isAttendancePkg ? count * rate : s.monthlyFee || 0;
 
-    // 1. Evaluate Attendance Count trigger
+    // 1. Evaluate Attendance Count trigger (default 8 classes = 1 month)
     let countReminder = null;
     if (mode === 'count' || mode === 'both') {
       if (count >= threshold) {
@@ -67,7 +76,7 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
           pricePerClass: rate,
           monthlyFee: s.monthlyFee || 0,
           amountDue,
-          nextDueDate: s.nextDueDate || null,
+          nextDueDate: effectiveDue,
           daysOffset: 0,
           lastReminderSentAt: s.lastReminderSentAt || null,
         };
@@ -90,26 +99,39 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
           pricePerClass: rate,
           monthlyFee: s.monthlyFee || 0,
           amountDue,
-          nextDueDate: s.nextDueDate || null,
+          nextDueDate: effectiveDue,
           daysOffset: 1,
           lastReminderSentAt: s.lastReminderSentAt || null,
         };
       }
     }
 
-    // 2. Evaluate Calendar Due Date trigger (Subscription / Monthly Packages)
+    // 2. Evaluate 1-Month / Package Calendar Due Date trigger
+    // Once a student's due date / 1-month duration has passed (or package is Pending/Expired),
+    // always show the due reminder even if an older record had reminderMode saved as 'count'.
     let dateReminder = null;
-    if (!isAttendancePkg && (mode === 'date' || mode === 'both')) {
-      const daysBefore = s.reminderDaysBefore !== undefined ? Number(s.reminderDaysBefore) : 5;
-      const nextDue = s.nextDueDate ? new Date(s.nextDueDate) : null;
-      const nextDueStart = nextDue
-        ? new Date(Date.UTC(nextDue.getUTCFullYear(), nextDue.getUTCMonth(), nextDue.getUTCDate()))
-        : null;
+    const isDueByDateOrStatus =
+      (!isAttendancePkg && (s.feeStatus === 'Expired' || s.feeStatus === 'Pending')) ||
+      Boolean(nextDueStart && nextDueStart <= todayStart);
 
-      if (s.feeStatus === 'Expired' || (nextDueStart && nextDueStart < todayStart)) {
+    if (mode === 'date' || mode === 'both' || isDueByDateOrStatus) {
+      const daysBefore = s.reminderDaysBefore !== undefined ? Number(s.reminderDaysBefore) : 5;
+      const dateAmountDue = isAttendancePkg ? attendanceAmountDue : s.monthlyFee || 0;
+
+      if ((!isAttendancePkg && s.feeStatus === 'Expired') || (nextDueStart && nextDueStart <= todayStart)) {
         const daysOverdue = nextDueStart
-          ? Math.max(1, Math.round((todayStart - nextDueStart) / MS_PER_DAY))
+          ? Math.max(0, Math.round((todayStart - nextDueStart) / MS_PER_DAY))
           : 0;
+        const reason = isAttendancePkg
+          ? daysOverdue > 0
+            ? `1 Month Passed (${daysOverdue}d overdue • ${count}/${threshold} classes)`
+            : `1 Month Duration Completed (${count}/${threshold} classes) — Fee Due`
+          : daysOverdue > 0
+          ? `Overdue by ${daysOverdue} day(s)`
+          : nextDueStart
+          ? '1 Month / Package Due Today'
+          : 'Package Expired';
+
         dateReminder = {
           _id: s._id,
           studentId: s.studentId,
@@ -122,17 +144,18 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
           reminderMode: mode,
           reminderCategory: 'monthly',
           urgency: 'due',
-          reason: daysOverdue > 0 ? `Overdue by ${daysOverdue} day(s)` : 'Package Expired',
+          reason,
           unbilledClassesCount: count,
           reminderClassCount: threshold,
+          pricePerClass: rate,
           monthlyFee: s.monthlyFee || 0,
-          amountDue: s.monthlyFee || 0,
-          nextDueDate: s.nextDueDate,
+          amountDue: dateAmountDue,
+          nextDueDate: effectiveDue,
           reminderDaysBefore: daysBefore,
           daysOffset: -daysOverdue,
           lastReminderSentAt: s.lastReminderSentAt || null,
         };
-      } else if (s.feeStatus === 'Pending') {
+      } else if (!isAttendancePkg && s.feeStatus === 'Pending') {
         dateReminder = {
           _id: s._id,
           studentId: s.studentId,
@@ -150,14 +173,14 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
           reminderClassCount: threshold,
           monthlyFee: s.monthlyFee || 0,
           amountDue: s.monthlyFee || 0,
-          nextDueDate: s.nextDueDate,
+          nextDueDate: effectiveDue,
           reminderDaysBefore: daysBefore,
           daysOffset: 0,
           lastReminderSentAt: s.lastReminderSentAt || null,
         };
       } else if (nextDueStart) {
         const daysUntilDue = Math.round((nextDueStart - todayStart) / MS_PER_DAY);
-        if (daysUntilDue >= 0 && daysUntilDue <= daysBefore) {
+        if (daysUntilDue > 0 && daysUntilDue <= daysBefore) {
           dateReminder = {
             _id: s._id,
             studentId: s.studentId,
@@ -170,12 +193,15 @@ export const computeFeeReminders = async ({ reminderType, urgency } = {}) => {
             reminderMode: mode,
             reminderCategory: 'monthly',
             urgency: 'upcoming',
-            reason: daysUntilDue === 0 ? 'Due Today' : `Due in ${daysUntilDue} day(s)`,
+            reason: isAttendancePkg
+              ? `1 Month due in ${daysUntilDue} day(s) (${count}/${threshold} classes)`
+              : `Due in ${daysUntilDue} day(s)`,
             unbilledClassesCount: count,
             reminderClassCount: threshold,
+            pricePerClass: rate,
             monthlyFee: s.monthlyFee || 0,
-            amountDue: s.monthlyFee || 0,
-            nextDueDate: s.nextDueDate,
+            amountDue: dateAmountDue,
+            nextDueDate: effectiveDue,
             reminderDaysBefore: daysBefore,
             daysOffset: daysUntilDue,
             lastReminderSentAt: s.lastReminderSentAt || null,

@@ -13,6 +13,7 @@ import {
   getPackageDefaultFee,
 } from '../config/constants.js';
 import {
+  addMonths,
   generateStudentId,
   previewNextStudentId,
   syncExpiredMonthlyFees,
@@ -112,10 +113,7 @@ export const createStudent = async (req, res, next) => {
           ? parsedPricePerClass || parsedMonthlyFee
           : parsedPricePerClass,
       feePaymentType,
-      reminderMode:
-        feePaymentType === 'Attendance Count Package'
-          ? 'count'
-          : reminderMode || 'both',
+      reminderMode: reminderMode || 'both',
       reminderClassCount:
         reminderClassCount !== undefined && reminderClassCount !== ''
           ? Number(reminderClassCount)
@@ -126,7 +124,8 @@ export const createStudent = async (req, res, next) => {
           : 5,
       status: status || 'Active',
       feeStatus: 'Pending',
-      nextDueDate: feePaymentType !== 'Attendance Count Package' ? joinDt : null,
+      nextDueDate:
+        feePaymentType === 'Attendance Count Package' ? addMonths(joinDt, 1) : joinDt,
     });
 
     res.status(201).json({
@@ -317,12 +316,13 @@ export const updateStudent = async (req, res, next) => {
       }
     });
 
-    if (
-      req.body.joiningDate !== undefined &&
-      !student.lastPaymentDate &&
-      student.feePaymentType !== 'Attendance Count Package'
-    ) {
-      student.nextDueDate = student.joiningDate;
+    if (req.body.joiningDate !== undefined && !student.lastPaymentDate) {
+      student.nextDueDate =
+        student.feePaymentType === 'Attendance Count Package'
+          ? addMonths(student.joiningDate, 1)
+          : student.joiningDate;
+    } else if (student.feePaymentType === 'Attendance Count Package' && !student.nextDueDate) {
+      student.nextDueDate = addMonths(student.lastPaymentDate || student.joiningDate, 1);
     }
 
     if (req.file) {

@@ -228,9 +228,21 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
                 className="samurai-input"
               />
             </div>
-            {form.feePaymentType === 'Attendance Count Package' ? (
+            <div>
+              <label className="samurai-label">Fee Reminder Rule (8 Classes = 1 Month)</label>
+              <select
+                value={form.reminderMode || 'both'}
+                onChange={(e) => setForm({ ...form, reminderMode: e.target.value })}
+                className="samurai-input"
+              >
+                <option value="both">Both: 1 Month Duration or 8 Classes</option>
+                <option value="count">Class Count Only (After X Classes)</option>
+                <option value="date">Due Date Only (Calendar Duration)</option>
+              </select>
+            </div>
+            {form.reminderMode !== 'date' && (
               <div>
-                <label className="samurai-label">Reminder After Classes</label>
+                <label className="samurai-label">Reminder After Classes (1 Month = 8)</label>
                 <input
                   type="number"
                   min="1"
@@ -240,47 +252,19 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
                   className="samurai-input"
                 />
               </div>
-            ) : (
-              <>
-                <div>
-                  <label className="samurai-label">Fee Reminder Rule</label>
-                  <select
-                    value={form.reminderMode || 'both'}
-                    onChange={(e) => setForm({ ...form, reminderMode: e.target.value })}
-                    className="samurai-input"
-                  >
-                    <option value="both">Both: Due Date or Class Count</option>
-                    <option value="count">Class Count Only (After X Classes)</option>
-                    <option value="date">Due Date Only (Calendar Date)</option>
-                  </select>
-                </div>
-                {form.reminderMode !== 'date' && (
-                  <div>
-                    <label className="samurai-label">Reminder After Classes</label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={form.reminderClassCount ?? 8}
-                      onChange={(e) => setForm({ ...form, reminderClassCount: e.target.value })}
-                      className="samurai-input"
-                    />
-                  </div>
-                )}
-                {form.reminderMode !== 'count' && (
-                  <div>
-                    <label className="samurai-label">Due Reminder (Days Before)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={form.reminderDaysBefore ?? 5}
-                      onChange={(e) => setForm({ ...form, reminderDaysBefore: e.target.value })}
-                      className="samurai-input"
-                    />
-                  </div>
-                )}
-              </>
+            )}
+            {form.reminderMode !== 'count' && (
+              <div>
+                <label className="samurai-label">Due Reminder (Days Before)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.reminderDaysBefore ?? 5}
+                  onChange={(e) => setForm({ ...form, reminderDaysBefore: e.target.value })}
+                  className="samurai-input"
+                />
+              </div>
             )}
           </div>
 

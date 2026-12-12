@@ -49,7 +49,7 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
           const count = data.attendedClassesCount || 0;
           const rate = data.pricePerClass || defaultRate;
           setPricePerClass(String(rate));
-          setAmount(String(count * rate));
+          setAmount(String(count > 0 ? count * rate : student.monthlyFee || 0));
         })
         .catch(() => {
           toast.error('Failed to fetch unbilled attendance count.');
@@ -72,9 +72,7 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
 
   const handlePaymentDateChange = (val) => {
     setPaymentDate(val);
-    if (isMonthly) {
-      setNextDueDate(addMonthsISO(val, pkgMonths));
-    }
+    setNextDueDate(addMonthsISO(val, isMonthly ? pkgMonths : 1));
   };
 
   const handleSubmit = async (e) => {
@@ -84,12 +82,12 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
       const payload = {
         studentId: student._id,
         paymentDate,
+        nextDueDate,
         paymentMethod,
         amount: Number(amount),
         notes,
       };
       if (isMonthly) {
-        payload.nextDueDate = nextDueDate;
         payload.billingMonth = paymentDate.slice(0, 7);
       } else {
         payload.pricePerClass = Number(pricePerClass);
@@ -175,34 +173,34 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
               />
             </div>
 
-            {isMonthly ? (
-              <div>
-                <label className="samurai-label">Next Due Date</label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    required
-                    value={nextDueDate}
-                    onChange={(e) => setNextDueDate(e.target.value)}
-                    className="samurai-input"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div>
-                <label className="samurai-label">Price Per Class (AED)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={pricePerClass}
-                  onChange={(e) => handlePricePerClassChange(e.target.value)}
-                  className="samurai-input"
-                />
-              </div>
-            )}
+            <div>
+              <label className="samurai-label">
+                {isMonthly ? 'Next Due Date' : 'Next Cycle Due (1 Month)'}
+              </label>
+              <input
+                type="date"
+                required
+                value={nextDueDate}
+                onChange={(e) => setNextDueDate(e.target.value)}
+                className="samurai-input"
+              />
+            </div>
           </div>
+
+          {!isMonthly && (
+            <div>
+              <label className="samurai-label">Price Per Class (AED)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                required
+                value={pricePerClass}
+                onChange={(e) => handlePricePerClassChange(e.target.value)}
+                className="samurai-input"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -249,7 +247,7 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
             </button>
             <button
               type="submit"
-              disabled={submitting || (!isMonthly && classesCount === 0)}
+              disabled={submitting || (!isMonthly && classesCount === 0 && Number(amount || 0) <= 0)}
               className="samurai-btn-primary"
             >
               <Calendar className="h-4 w-4" />

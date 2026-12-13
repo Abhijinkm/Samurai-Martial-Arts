@@ -1,7 +1,13 @@
 import Student from '../models/Student.js';
 import Attendance from '../models/Attendance.js';
 import Payment from '../models/Payment.js';
-import { getMonthBoundaries, normalizeDateKey, syncExpiredMonthlyFees } from '../utils/helpers.js';
+import {
+  getEffectiveDueDate,
+  getMonthBoundaries,
+  normalizeDateKey,
+  syncExpiredMonthlyFees,
+  toUtcDayStart,
+} from '../utils/helpers.js';
 
 /**
  * GET /api/reports/attendance/daily?date=YYYY-MM-DD&batch=...
@@ -202,10 +208,10 @@ export const getPendingPaymentReport = async (req, res, next) => {
     const records = [];
     for (const s of students) {
       if (s.feePaymentType !== 'Attendance Count Package') {
-        const isPending =
-          s.feeStatus === 'Pending' ||
-          s.feeStatus === 'Expired' ||
-          (s.nextDueDate && new Date(s.nextDueDate) < todayStart);
+        const effectiveDue = getEffectiveDueDate(s);
+        const dueStart = toUtcDayStart(effectiveDue);
+        const dateDue = Boolean(dueStart && dueStart <= todayStart);
+        const isPending = s.feeStatus === 'Pending' || s.feeStatus === 'Expired' || dateDue;
         if (isPending) {
           records.push({
             _id: s._id,
@@ -216,15 +222,22 @@ export const getPendingPaymentReport = async (req, res, next) => {
             batch: s.batch,
             martialArtsStyle: s.martialArtsStyle,
             feePaymentType: s.feePaymentType,
-            dueStatus: s.feeStatus === 'Expired' ? 'Expired' : 'Pending',
-            nextDueDate: s.nextDueDate,
+            dueStatus:
+              s.feeStatus === 'Expired' || (s.feeStatus === 'Paid' && dateDue)
+                ? 'Expired'
+                : 'Pending',
+            nextDueDate: effectiveDue,
             unbilledClasses: 0,
             pendingAmount: s.monthlyFee || 0,
           });
         }
       } else {
         const count = unbilledMap.get(String(s._id)) || 0;
-        if (count > 0) {
+        const threshold = Number(s.reminderClassCount) > 0 ? Number(s.reminderClassCount) : 8;
+        const effectiveDue = getEffectiveDueDate(s);
+        const dueStart = toUtcDayStart(effectiveDue);
+        const monthDue = Boolean(dueStart && dueStart <= todayStart);
+        if (count > 0 || monthDue) {
           const rate = s.pricePerClass || s.monthlyFee || 0;
           records.push({
             _id: s._id,
@@ -235,10 +248,12 @@ export const getPendingPaymentReport = async (req, res, next) => {
             batch: s.batch,
             martialArtsStyle: s.martialArtsStyle,
             feePaymentType: s.feePaymentType,
-            dueStatus: `${count} Unbilled Class(es)`,
-            nextDueDate: null,
+            dueStatus: monthDue
+              ? `1 Month Passed (${count}/${threshold} classes)`
+              : `${count} Unbilled Class(es)`,
+            nextDueDate: effectiveDue,
             unbilledClasses: count,
-            pendingAmount: count * rate,
+            pendingAmount: count > 0 ? count * rate : s.monthlyFee || 0,
           });
         }
       }

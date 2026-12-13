@@ -8,6 +8,10 @@ export const errorHandler = (err, req, res, next) => {
   let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   let message = err.message || 'Internal Server Error';
 
+  if (message === 'Not allowed by CORS') {
+    statusCode = 403;
+  }
+
   // Mongoose invalid ObjectId
   if (err.name === 'CastError') {
     statusCode = 400;

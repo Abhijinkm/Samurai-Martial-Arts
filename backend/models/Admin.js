@@ -14,6 +14,7 @@ const adminSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+      match: [/^\S+$/, 'Username cannot contain spaces'],
     },
     password: {
       type: String,

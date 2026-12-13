@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Lock, User, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Lock, User, ArrowRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SamuraiEmblem from '../components/SamuraiEmblem';
 import { useAuth } from '../context/AuthContext';
@@ -9,9 +9,8 @@ export default function LoginPage() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
 
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -24,11 +23,15 @@ export default function LoginPage() {
     setErrorMsg('');
     setSubmitting(true);
     try {
-      await login(username, password);
+      await login(email, password);
       toast.success('Welcome back to Samurai Martial Arts Academy.');
       navigate('/', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Unable to sign in. Check your credentials.';
+      const msg =
+        err.response?.data?.message ||
+        (err.response
+          ? `Server error (${err.response.status}). Check API configuration.`
+          : 'Cannot reach API server (network or CORS error).');
       setErrorMsg(msg);
       toast.error(msg);
     } finally {
@@ -66,9 +69,10 @@ export default function LoginPage() {
                 <input
                   type="text"
                   required
+                  autoComplete="username"
                   placeholder="Enter username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="samurai-input pl-10"
                 />
               </div>
@@ -79,21 +83,13 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type="password"
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="samurai-input pl-10 pr-10"
+                  className="samurai-input pl-10"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors hover:text-zinc-300"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
               </div>
             </div>
 
@@ -102,7 +98,7 @@ export default function LoginPage() {
               disabled={submitting}
               className="samurai-btn-primary mt-2 w-full py-3"
             >
-              <span>{submitting ? 'Authenticating...' : 'Login'}</span>
+              <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>

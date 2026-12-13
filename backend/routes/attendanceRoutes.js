@@ -1,6 +1,7 @@
 import express from 'express';
 import { body } from 'express-validator';
 import {
+  deleteAttendance,
   getDailyAttendance,
   getMonthlyAttendance,
   getStudentAttendanceHistory,
@@ -51,9 +52,12 @@ router.put(
       .optional()
       .isIn(['Present', 'Absent'])
       .withMessage('Status must be Present or Absent.'),
+    body('date').optional().isString().withMessage('Date must be a valid date string.'),
     handleValidation,
   ],
   updateAttendance
 );
+
+router.delete('/:id', deleteAttendance);
 
 export default router;

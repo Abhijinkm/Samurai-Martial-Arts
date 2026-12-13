@@ -130,11 +130,11 @@ export const markBulkAttendance = async (req, res, next) => {
 
 /**
  * PUT /api/attendance/:id
- * Update an existing attendance record (e.g., correct Present/Absent).
+ * Update an existing attendance record (status, date, and/or remarks).
  */
 export const updateAttendance = async (req, res, next) => {
   try {
-    const { status, remarks } = req.body;
+    const { status, date, remarks } = req.body;
     const record = await Attendance.findById(req.params.id).populate('student', 'studentName studentId');
     if (!record) {
       return res.status(404).json({
@@ -143,11 +143,30 @@ export const updateAttendance = async (req, res, next) => {
       });
     }
 
-    if (record.billed && status && status !== record.status) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cannot change attendance status because this class has already been billed.',
+    let nextDateKey = record.dateKey;
+    let nextDateObj = record.date;
+    if (date !== undefined && date !== '') {
+      const normalized = normalizeDateKey(date);
+      nextDateKey = normalized.dateKey;
+      nextDateObj = normalized.dateObj;
+    }
+
+    const dateChanged = nextDateKey !== record.dateKey;
+
+    if (dateChanged) {
+      const duplicate = await Attendance.findOne({
+        _id: { $ne: record._id },
+        student: record.student._id || record.student,
+        dateKey: nextDateKey,
       });
+      if (duplicate) {
+        return res.status(409).json({
+          success: false,
+          message: `Attendance already marked as ${duplicate.status} for this student on ${nextDateKey}.`,
+        });
+      }
+      record.date = nextDateObj;
+      record.dateKey = nextDateKey;
     }
 
     if (status) record.status = status;
@@ -158,6 +177,31 @@ export const updateAttendance = async (req, res, next) => {
       success: true,
       message: 'Attendance record updated.',
       attendance: record,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * DELETE /api/attendance/:id
+ * Delete an attendance record.
+ */
+export const deleteAttendance = async (req, res, next) => {
+  try {
+    const record = await Attendance.findById(req.params.id);
+    if (!record) {
+      return res.status(404).json({
+        success: false,
+        message: 'Attendance record not found.',
+      });
+    }
+
+    await Attendance.deleteOne({ _id: record._id });
+
+    res.json({
+      success: true,
+      message: `Deleted attendance record for ${record.dateKey}.`,
     });
   } catch (error) {
     next(error);
@@ -277,8 +321,10 @@ export const getMonthlyAttendance = async (req, res, next) => {
         totalMarked,
         attendancePercentage,
         days: list.map((d) => ({
+          _id: d._id,
           dateKey: d.dateKey,
           status: d.status,
+          remarks: d.remarks || '',
           billed: d.billed,
         })),
       };

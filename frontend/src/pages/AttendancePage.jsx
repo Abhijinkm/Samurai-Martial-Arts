@@ -7,10 +7,12 @@ import {
   Save,
   CheckCheck,
   History,
+  Edit3,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import StudentAvatar from '../components/StudentAvatar';
+import EditAttendanceModal from '../components/EditAttendanceModal';
 import { getCurrentMonthKey, getTodayDateKey } from '../utils/formatters';
 
 export default function AttendancePage() {
@@ -34,6 +36,9 @@ export default function AttendancePage() {
   const [month, setMonth] = useState(getCurrentMonthKey());
   const [monthlyRecords, setMonthlyRecords] = useState([]);
   const [loadingMonthly, setLoadingMonthly] = useState(false);
+
+  // Edit modal state
+  const [editingRecord, setEditingRecord] = useState(null);
 
   const fetchDaily = useCallback(async () => {
     setLoadingDaily(true);
@@ -93,13 +98,6 @@ export default function AttendancePage() {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Attendance action failed.');
     }
-  };
-
-  const toggleDraftMark = (studentId, status) => {
-    setPendingMarks((prev) => ({
-      ...prev,
-      [studentId]: prev[studentId] === status ? undefined : status,
-    }));
   };
 
   const markAllUnmarkedPresent = () => {
@@ -313,7 +311,7 @@ export default function AttendancePage() {
                           </td>
                           <td className="px-4 py-3.5 text-xs">
                             {row.marked ? (
-                              <div className="flex items-center gap-2">
+                              <div>
                                 <span
                                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                                     row.status === 'Present'
@@ -323,10 +321,8 @@ export default function AttendancePage() {
                                 >
                                   {row.status}
                                 </span>
-                                {row.billed && (
-                                  <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                                    Billed
-                                  </span>
+                                {row.remarks && (
+                                  <p className="mt-1 text-[11px] text-zinc-400">{row.remarks}</p>
                                 )}
                               </div>
                             ) : draft ? (
@@ -357,25 +353,12 @@ export default function AttendancePage() {
                                     <XCircle className="h-3.5 w-3.5" />
                                     Absent
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      toggleDraftMark(
-                                        row.student._id,
-                                        draft === 'Present' ? 'Absent' : 'Present'
-                                      )
-                                    }
-                                    className="rounded-lg border border-zinc-700 bg-obsidian-950 px-2.5 py-1.5 text-[11px] text-zinc-400 hover:border-gold-500/40 hover:text-gold-300"
-                                    title="Queue for Bulk Save"
-                                  >
-                                    {draft ? `Queued: ${draft}` : '+ Queue'}
-                                  </button>
                                 </>
                               ) : (
                                 <>
                                   <button
                                     type="button"
-                                    disabled={row.billed || row.status === 'Present'}
+                                    disabled={row.status === 'Present'}
                                     onClick={() => handleSingleMark(row, 'Present')}
                                     className="rounded-lg border border-zinc-800 bg-obsidian-950 px-2.5 py-1.5 text-xs text-emerald-400 disabled:opacity-35"
                                   >
@@ -383,11 +366,30 @@ export default function AttendancePage() {
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={row.billed || row.status === 'Absent'}
+                                    disabled={row.status === 'Absent'}
                                     onClick={() => handleSingleMark(row, 'Absent')}
                                     className="rounded-lg border border-zinc-800 bg-obsidian-950 px-2.5 py-1.5 text-xs text-rose-400 disabled:opacity-35"
                                   >
                                     Set Absent
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingRecord({
+                                        _id: row.attendanceId,
+                                        studentName: row.student.studentName,
+                                        studentId: row.student.studentId,
+                                        dateKey: date,
+                                        status: row.status,
+                                        remarks: row.remarks || '',
+                                        billed: row.billed,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-gold-500/35 bg-gold-500/10 px-2.5 py-1.5 text-xs font-semibold text-gold-300 transition hover:bg-gold-500/20"
+                                    title="Edit Status, Date, Remarks or Delete"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                    Edit
                                   </button>
                                 </>
                               )}
@@ -466,17 +468,29 @@ export default function AttendancePage() {
                         ) : (
                           <div className="flex flex-wrap gap-1">
                             {rec.days.map((d) => (
-                              <span
+                              <button
+                                type="button"
                                 key={d.dateKey}
-                                title={`${d.dateKey}: ${d.status}`}
-                                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                                onClick={() =>
+                                  setEditingRecord({
+                                    _id: d._id,
+                                    studentName: rec.student.studentName,
+                                    studentId: rec.student.studentId,
+                                    dateKey: d.dateKey,
+                                    status: d.status,
+                                    remarks: d.remarks || '',
+                                    billed: d.billed,
+                                  })
+                                }
+                                title={`Click to edit ${d.dateKey}: ${d.status}`}
+                                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold transition hover:border-gold-400 ${
                                   d.status === 'Present'
-                                    ? 'bg-emerald-500/15 text-emerald-400'
-                                    : 'bg-rose-500/15 text-rose-400'
+                                    ? 'border-emerald-500/25 bg-emerald-500/15 text-emerald-400'
+                                    : 'border-rose-500/25 bg-rose-500/15 text-rose-400'
                                 }`}
                               >
                                 {d.dateKey.slice(8)} {d.status === 'Present' ? 'P' : 'A'}
-                              </span>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -489,6 +503,16 @@ export default function AttendancePage() {
           </div>
         </div>
       )}
+
+      <EditAttendanceModal
+        open={Boolean(editingRecord)}
+        record={editingRecord}
+        onClose={() => setEditingRecord(null)}
+        onSaved={() => {
+          if (tab === 'daily') fetchDaily();
+          else fetchMonthly();
+        }}
+      />
     </div>
   );
 }

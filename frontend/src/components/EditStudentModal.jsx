@@ -22,12 +22,14 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
       dateOfBirth: toInputDate(student.dateOfBirth),
       gender: student.gender || 'Male',
       phoneNumber: student.phoneNumber || '',
-      parentContactNumber: student.parentContactNumber || '',
       joiningDate: toInputDate(student.joiningDate),
       martialArtsStyle: student.martialArtsStyle || '',
       monthlyFee: student.monthlyFee ?? 0,
       pricePerClass: student.pricePerClass ?? 0,
       feePaymentType: student.feePaymentType || 'Monthly Package',
+      reminderMode: student.reminderMode || 'both',
+      reminderClassCount: student.reminderClassCount ?? 8,
+      reminderDaysBefore: student.reminderDaysBefore ?? 5,
       status: student.status || 'Active',
     });
     setPhotoFile(null);
@@ -126,9 +128,19 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
               <label className="samurai-label">Date of Birth</label>
               <input
                 type="date"
-                required
                 value={form.dateOfBirth || ''}
+                onClick={(e) => e.currentTarget.showPicker?.()}
                 onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                className="samurai-input cursor-pointer [color-scheme:dark]"
+              />
+            </div>
+            <div>
+              <label className="samurai-label">Admission / Joining Date</label>
+              <input
+                type="date"
+                required
+                value={form.joiningDate || ''}
+                onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
                 className="samurai-input"
               />
             </div>
@@ -151,16 +163,6 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
                 required
                 value={form.phoneNumber || ''}
                 onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
-                className="samurai-input"
-              />
-            </div>
-            <div>
-              <label className="samurai-label">Parent Contact Number</label>
-              <input
-                type="text"
-                required
-                value={form.parentContactNumber || ''}
-                onChange={(e) => setForm({ ...form, parentContactNumber: e.target.value })}
                 className="samurai-input"
               />
             </div>
@@ -226,6 +228,44 @@ export default function EditStudentModal({ student, open, meta, onClose, onUpdat
                 className="samurai-input"
               />
             </div>
+            <div>
+              <label className="samurai-label">Fee Reminder Rule (8 Classes = 1 Month)</label>
+              <select
+                value={form.reminderMode || 'both'}
+                onChange={(e) => setForm({ ...form, reminderMode: e.target.value })}
+                className="samurai-input"
+              >
+                <option value="both">Both: 1 Month Duration or 8 Classes</option>
+                <option value="count">Class Count Only (After X Classes)</option>
+                <option value="date">Due Date Only (Calendar Duration)</option>
+              </select>
+            </div>
+            {form.reminderMode !== 'date' && (
+              <div>
+                <label className="samurai-label">Reminder After Classes (1 Month = 8)</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={form.reminderClassCount ?? 8}
+                  onChange={(e) => setForm({ ...form, reminderClassCount: e.target.value })}
+                  className="samurai-input"
+                />
+              </div>
+            )}
+            {form.reminderMode !== 'count' && (
+              <div>
+                <label className="samurai-label">Due Reminder (Days Before)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.reminderDaysBefore ?? 5}
+                  onChange={(e) => setForm({ ...form, reminderDaysBefore: e.target.value })}
+                  className="samurai-input"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-2">

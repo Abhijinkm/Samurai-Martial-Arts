@@ -22,12 +22,14 @@ export default function AdmissionPage() {
     dateOfBirth: '',
     gender: 'Male',
     phoneNumber: '',
-    parentContactNumber: '',
     joiningDate: getTodayDateKey(),
     martialArtsStyle: '',
     monthlyFee: '350',
     pricePerClass: '',
     feePaymentType: '1 Month Package',
+    reminderMode: 'both',
+    reminderClassCount: '8',
+    reminderDaysBefore: '5',
   });
 
   const [photoFile, setPhotoFile] = useState(null);
@@ -160,13 +162,13 @@ export default function AdmissionPage() {
           </div>
 
           <div>
-            <label className="samurai-label">Date of Birth *</label>
+            <label className="samurai-label">Date of Birth</label>
             <input
               type="date"
-              required
               value={form.dateOfBirth}
+              onClick={(e) => e.currentTarget.showPicker?.()}
               onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
-              className="samurai-input"
+              className="samurai-input cursor-pointer [color-scheme:dark]"
             />
           </div>
 
@@ -196,19 +198,7 @@ export default function AdmissionPage() {
           </div>
 
           <div>
-            <label className="samurai-label">Parent Contact Number *</label>
-            <input
-              type="tel"
-              required
-              placeholder="+971 55 987 6543"
-              value={form.parentContactNumber}
-              onChange={(e) => setForm({ ...form, parentContactNumber: e.target.value })}
-              className="samurai-input"
-            />
-          </div>
-
-          <div>
-            <label className="samurai-label">Joining Date *</label>
+            <label className="samurai-label">Admission / Joining Date *</label>
             <input
               type="date"
               required
@@ -279,6 +269,45 @@ export default function AdmissionPage() {
                 value={form.pricePerClass}
                 onChange={(e) => setForm({ ...form, pricePerClass: e.target.value })}
                 className="samurai-input border-gold-500/40"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="samurai-label">Fee Reminder Rule (8 Classes = 1 Month)</label>
+            <select
+              value={form.reminderMode}
+              onChange={(e) => setForm({ ...form, reminderMode: e.target.value })}
+              className="samurai-input"
+            >
+              <option value="both">Both: 1 Month Duration or 8 Classes</option>
+              <option value="count">Class Count Only (After X Classes)</option>
+              <option value="date">Due Date Only (Calendar Duration)</option>
+            </select>
+          </div>
+          {form.reminderMode !== 'date' && (
+            <div>
+              <label className="samurai-label">Reminder After Classes (1 Month = 8)</label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={form.reminderClassCount}
+                onChange={(e) => setForm({ ...form, reminderClassCount: e.target.value })}
+                className="samurai-input"
+              />
+            </div>
+          )}
+          {form.reminderMode !== 'count' && (
+            <div>
+              <label className="samurai-label">Due Reminder (Days Before)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.reminderDaysBefore}
+                onChange={(e) => setForm({ ...form, reminderDaysBefore: e.target.value })}
+                className="samurai-input"
               />
             </div>
           )}

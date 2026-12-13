@@ -205,7 +205,6 @@ export default function StudentsPage() {
                     </td>
                     <td className="px-4 py-4 text-xs text-zinc-300">
                       <p>{st.phoneNumber}</p>
-                      <p className="text-zinc-500">Parent: {st.parentContactNumber}</p>
                     </td>
                     <td className="px-4 py-4 text-xs">
                       <span className="inline-block rounded-md border border-gold-500/25 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">

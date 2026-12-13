@@ -11,15 +11,26 @@ import {
   CreditCard,
   ArrowUpRight,
   RefreshCw,
+  BellRing,
+  MessageCircle,
+  RotateCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
-import { formatAED, formatDate } from '../utils/formatters';
+import {
+  buildWhatsAppReminderUrl,
+  formatAED,
+  formatDate,
+  isSubscriptionPackage,
+} from '../utils/formatters';
 import StudentAvatar from '../components/StudentAvatar';
+import ReceiptModal from '../components/ReceiptModal';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [renewingId, setRenewingId] = useState(null);
+  const [receipt, setReceipt] = useState(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -52,8 +63,33 @@ export default function DashboardPage() {
   const stats = data?.stats || {};
   const recentPayments = data?.recentPayments || [];
   const recentAdmissions = data?.recentAdmissions || [];
+  const feeReminders = data?.feeReminders?.items || [];
+  const reminderSummary = data?.feeReminders?.summary || {};
   const revenueTrend = data?.revenueTrend || [];
   const styleDistribution = data?.styleDistribution || [];
+
+  const handleQuickSameFeeRenew = async (student) => {
+    setRenewingId(student._id);
+    try {
+      const res = await api.post(`/fees/quick-renew/${student._id}`, { paymentMethod: 'Cash' });
+      toast.success(res.data.message);
+      setReceipt(res.data.payment);
+      loadDashboard();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Quick renew failed.');
+    } finally {
+      setRenewingId(null);
+    }
+  };
+
+  const handleLogReminder = async (studentId) => {
+    try {
+      await api.post(`/fees/reminders/${studentId}/mark-sent`);
+      loadDashboard();
+    } catch {
+      // silent
+    }
+  };
 
   const maxRevenue = Math.max(...revenueTrend.map((r) => r.total), 1);
 
@@ -104,31 +140,20 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-wide text-gold-400 sm:text-3xl">
-            Dojo Command Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Live academy operations, attendance, and fee metrics from Abu Dhabi Dojo.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button onClick={loadDashboard} className="samurai-btn-secondary py-2 text-xs">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <Link to="/admission" className="samurai-btn-primary py-2 text-xs">
-            <UserPlus className="h-4 w-4" />
-            New Admission
-          </Link>
-          <Link to="/attendance" className="samurai-btn-secondary py-2 text-xs">
-            <CalendarCheck2 className="h-4 w-4" />
-            Mark Attendance
-          </Link>
-        </div>
+      {/* Quick Actions Bar */}
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        <button onClick={loadDashboard} className="samurai-btn-secondary py-2 text-xs">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+        <Link to="/admission" className="samurai-btn-primary py-2 text-xs">
+          <UserPlus className="h-4 w-4" />
+          New Admission
+        </Link>
+        <Link to="/attendance" className="samurai-btn-secondary py-2 text-xs">
+          <CalendarCheck2 className="h-4 w-4" />
+          Mark Attendance
+        </Link>
       </div>
 
       {/* KPI Cards */}
@@ -235,6 +260,96 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Fee Due Reminders (Count-Based & Monthly Due Date) */}
+      <div className="samurai-card p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <BellRing className="h-5 w-5 text-amber-400" />
+            <div>
+              <h2 className="font-display text-base font-bold text-zinc-100">
+                Fee Due Reminders (Count & Monthly)
+              </h2>
+              <p className="text-xs text-zinc-400">
+                {reminderSummary.countBasedCount || 0} count-based •{' '}
+                {reminderSummary.monthlyBasedCount || 0} monthly/subscription due or upcoming
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/fees?tab=reminders"
+            className="text-xs font-semibold text-gold-400 hover:text-gold-300"
+          >
+            View All Reminders ({reminderSummary.total || 0}) →
+          </Link>
+        </div>
+
+        {feeReminders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-zinc-800 py-6 text-center text-xs text-emerald-400">
+            No upcoming or overdue fee reminders right now.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {feeReminders.map((rem) => (
+              <div
+                key={rem._id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/students/${rem._id}`}
+                      className="truncate text-sm font-semibold text-zinc-100 hover:text-gold-400"
+                    >
+                      {rem.studentName}
+                    </Link>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        rem.urgency === 'due'
+                          ? 'bg-rose-500/15 text-rose-400'
+                          : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      {rem.reason}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    <span className="font-mono text-gold-400">{rem.studentId}</span> •{' '}
+                    {rem.feePaymentType} •{' '}
+                    <span className="font-mono font-semibold text-zinc-200">
+                      {formatAED(rem.amountDue)}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <a
+                    href={buildWhatsAppReminderUrl(rem)}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => handleLogReminder(rem._id)}
+                    className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 text-emerald-400 hover:bg-emerald-500/20"
+                    title="Send WhatsApp Reminder"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </a>
+                  {isSubscriptionPackage(rem.feePaymentType) && (
+                    <button
+                      onClick={() => handleQuickSameFeeRenew(rem)}
+                      disabled={renewingId === rem._id}
+                      className="inline-flex items-center gap-1 rounded-lg border border-gold-500/35 bg-gold-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-gold-300 hover:bg-gold-500/20"
+                      title="1-Click Same Fee Monthly Renewal"
+                    >
+                      <RotateCw className={`h-3 w-3 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
+                      Renew
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Recent Payments & Recent Admissions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Recent Payments */}
@@ -339,6 +454,7 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );
 }

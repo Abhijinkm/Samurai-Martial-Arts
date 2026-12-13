@@ -52,11 +52,6 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const updateAdmin = useCallback((updatedAdmin) => {
-    setAdmin(updatedAdmin);
-    localStorage.setItem('smaa_admin', JSON.stringify(updatedAdmin));
-  }, []);
-
   return (
     <AuthContext.Provider
       value={{
@@ -66,7 +61,6 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         logout,
-        updateAdmin,
       }}
     >
       {children}

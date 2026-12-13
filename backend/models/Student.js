@@ -21,7 +21,7 @@ const studentSchema = new mongoose.Schema(
     },
     dateOfBirth: {
       type: Date,
-      required: [true, 'Date of birth is required'],
+      default: null,
     },
     gender: {
       type: String,
@@ -35,7 +35,7 @@ const studentSchema = new mongoose.Schema(
     },
     parentContactNumber: {
       type: String,
-      required: [true, 'Parent contact number is required'],
+      default: '',
       trim: true,
     },
     address: {
@@ -102,6 +102,25 @@ const studentSchema = new mongoose.Schema(
       type: Date,
       default: null,
       index: true,
+    },
+    reminderMode: {
+      type: String,
+      enum: ['both', 'count', 'date'],
+      default: 'both',
+    },
+    reminderClassCount: {
+      type: Number,
+      default: 8,
+      min: [1, 'Reminder class count must be at least 1'],
+    },
+    reminderDaysBefore: {
+      type: Number,
+      default: 5,
+      min: [0, 'Reminder days cannot be negative'],
+    },
+    lastReminderSentAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true }

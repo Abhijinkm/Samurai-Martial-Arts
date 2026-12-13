@@ -13,6 +13,7 @@ import {
   getPackageDefaultFee,
 } from '../config/constants.js';
 import {
+  addMonths,
   generateStudentId,
   previewNextStudentId,
   syncExpiredMonthlyFees,
@@ -77,6 +78,9 @@ export const createStudent = async (req, res, next) => {
       monthlyFee,
       pricePerClass,
       feePaymentType,
+      reminderMode,
+      reminderClassCount,
+      reminderDaysBefore,
       status,
     } = req.body;
 
@@ -95,10 +99,10 @@ export const createStudent = async (req, res, next) => {
       studentId,
       studentName,
       profilePhoto,
-      dateOfBirth: new Date(dateOfBirth),
+      dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
       gender,
       phoneNumber,
-      parentContactNumber,
+      parentContactNumber: parentContactNumber || '',
       address: address || '',
       joiningDate: joinDt,
       martialArtsStyle,
@@ -109,9 +113,19 @@ export const createStudent = async (req, res, next) => {
           ? parsedPricePerClass || parsedMonthlyFee
           : parsedPricePerClass,
       feePaymentType,
+      reminderMode: reminderMode || 'both',
+      reminderClassCount:
+        reminderClassCount !== undefined && reminderClassCount !== ''
+          ? Number(reminderClassCount)
+          : 8,
+      reminderDaysBefore:
+        reminderDaysBefore !== undefined && reminderDaysBefore !== ''
+          ? Number(reminderDaysBefore)
+          : 5,
       status: status || 'Active',
       feeStatus: 'Pending',
-      nextDueDate: feePaymentType !== 'Attendance Count Package' ? joinDt : null,
+      nextDueDate:
+        feePaymentType === 'Attendance Count Package' ? addMonths(joinDt, 1) : joinDt,
     });
 
     res.status(201).json({
@@ -154,17 +168,15 @@ export const getStudents = async (req, res, next) => {
 
     const students = await Student.find(filter).sort({ createdAt: -1 }).lean();
 
-    // Attach unbilled present count for Attendance Count Package students
-    const attendanceCountIds = students
-      .filter((s) => s.feePaymentType === 'Attendance Count Package')
-      .map((s) => s._id);
+    // Attach unbilled present count for all students (used for count-based reminders & Attendance Count billing)
+    const allStudentIds = students.map((s) => s._id);
 
     let unbilledMap = {};
-    if (attendanceCountIds.length > 0) {
+    if (allStudentIds.length > 0) {
       const unbilledAgg = await Attendance.aggregate([
         {
           $match: {
-            student: { $in: attendanceCountIds },
+            student: { $in: allStudentIds },
             status: 'Present',
             billed: false,
           },
@@ -279,20 +291,39 @@ export const updateStudent = async (req, res, next) => {
       'monthlyFee',
       'pricePerClass',
       'feePaymentType',
+      'reminderMode',
+      'reminderClassCount',
+      'reminderDaysBefore',
       'status',
     ];
 
     updatableFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        if (field === 'monthlyFee' || field === 'pricePerClass') {
+        if (
+          field === 'monthlyFee' ||
+          field === 'pricePerClass' ||
+          field === 'reminderClassCount' ||
+          field === 'reminderDaysBefore'
+        ) {
           student[field] = Number(req.body[field]);
-        } else if (field === 'dateOfBirth' || field === 'joiningDate') {
-          student[field] = new Date(req.body[field]);
+        } else if (field === 'dateOfBirth') {
+          student[field] = req.body[field] ? new Date(req.body[field]) : null;
+        } else if (field === 'joiningDate') {
+          student[field] = req.body[field] ? new Date(req.body[field]) : student[field];
         } else {
           student[field] = req.body[field];
         }
       }
     });
+
+    if (req.body.joiningDate !== undefined && !student.lastPaymentDate) {
+      student.nextDueDate =
+        student.feePaymentType === 'Attendance Count Package'
+          ? addMonths(student.joiningDate, 1)
+          : student.joiningDate;
+    } else if (student.feePaymentType === 'Attendance Count Package' && !student.nextDueDate) {
+      student.nextDueDate = addMonths(student.lastPaymentDate || student.joiningDate, 1);
+    }
 
     if (req.file) {
       const oldPhoto = student.profilePhoto;

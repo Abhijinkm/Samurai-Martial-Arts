@@ -8,9 +8,14 @@ export const ensureDefaultAdmin = async () => {
   const count = await Admin.countDocuments();
   if (count > 0) return null;
 
-  const email = process.env.ADMIN_EMAIL || 'admin@samuraiacademy.ae';
-  const password = process.env.ADMIN_PASSWORD || 'Samurai@2026';
-  const name = process.env.ADMIN_NAME || 'Sensei Admin';
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  const name = process.env.ADMIN_NAME || 'Admin';
+
+  if (!email || !password) {
+    console.warn('Skipping initial admin seed: ADMIN_EMAIL and ADMIN_PASSWORD must be set in environment variables.');
+    return null;
+  }
 
   const admin = await Admin.create({
     name,

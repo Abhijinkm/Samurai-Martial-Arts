@@ -119,43 +119,151 @@ export default function StudentsPage() {
             ))}
           </select>
 
-          <div className="flex gap-2">
-            <select
-              value={feeType}
-              onChange={(e) => setFeeType(e.target.value)}
-              className="samurai-input"
-            >
-              <option value="">All Packages</option>
-              {SUBSCRIPTION_PACKAGES.map((pkg) => (
-                <option key={pkg.name} value={pkg.name}>
-                  {pkg.name}
-                </option>
-              ))}
-              <option value="Attendance Count Package">Attendance Count</option>
-            </select>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="samurai-input w-32"
-            >
-              <option value="">All Status</option>
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </div>
+          <select
+            value={feeType}
+            onChange={(e) => setFeeType(e.target.value)}
+            className="samurai-input"
+          >
+            <option value="">All Packages</option>
+            {SUBSCRIPTION_PACKAGES.map((pkg) => (
+              <option key={pkg.name} value={pkg.name}>
+                {pkg.name}
+              </option>
+            ))}
+            <option value="Attendance Count Package">Attendance Count</option>
+          </select>
+
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="samurai-input"
+          >
+            <option value="">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
         </div>
       </div>
 
-      {/* Table */}
+      {/* Directory List */}
       <div className="samurai-card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3.5 text-xs text-zinc-400">
+        <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3 text-xs text-zinc-400 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2">
             <Filter className="h-3.5 w-3.5 text-gold-400" />
             <span>Showing {students.length} student(s)</span>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (Phone) */}
+        <div className="divide-y divide-zinc-800/70 md:hidden">
+          {loading ? (
+            <p className="px-4 py-10 text-center text-xs text-zinc-500">Loading students...</p>
+          ) : students.length === 0 ? (
+            <p className="px-4 py-12 text-center text-sm text-zinc-500">
+              No matching students found.
+            </p>
+          ) : (
+            students.map((st) => (
+              <div key={st._id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <StudentAvatar src={st.profilePhoto} name={st.studentName} size="md" />
+                    <div className="min-w-0">
+                      <Link
+                        to={`/students/${st._id}`}
+                        className="block truncate font-semibold text-zinc-100 hover:text-gold-400"
+                      >
+                        {st.studentName}
+                      </Link>
+                      <p className="font-mono text-xs text-gold-400">{st.studentId}</p>
+                      <p className="text-xs text-zinc-400">{st.martialArtsStyle}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        st.status === 'Active'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : 'bg-zinc-700/40 text-zinc-400'
+                      }`}
+                    >
+                      {st.status}
+                    </span>
+                    <span
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        st.feeStatus === 'Paid'
+                          ? 'bg-sky-500/15 text-sky-400'
+                          : st.feeStatus === 'Expired'
+                          ? 'bg-rose-500/15 text-rose-400'
+                          : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      Fee: {st.feeStatus}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800/70 bg-obsidian-950/60 px-3 py-2 text-xs">
+                  <div>
+                    <span className="inline-block rounded-md border border-gold-500/25 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">
+                      {st.feePaymentType}
+                    </span>
+                    <p className="mt-1 text-zinc-400">{st.phoneNumber}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono font-semibold text-zinc-200">
+                      {isSubscriptionPackage(st.feePaymentType)
+                        ? formatAED(st.monthlyFee)
+                        : `${formatAED(st.pricePerClass || st.monthlyFee)}/class`}
+                    </p>
+                    {isSubscriptionPackage(st.feePaymentType) && st.nextDueDate && (
+                      <p className="text-[11px] text-zinc-500">
+                        Due: {formatDate(st.nextDueDate)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2">
+                  <Link
+                    to={`/students/${st._id}`}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-obsidian-950 py-2 text-xs font-medium text-zinc-200"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    View
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setPayTarget(st)}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-medium text-emerald-300"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Fee
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTarget(st)}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-zinc-800 bg-obsidian-950 py-2 text-xs font-medium text-zinc-200"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(st)}
+                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 py-2 text-xs font-medium text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Del
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Tablet & Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
               <tr>

@@ -149,10 +149,10 @@ export default function AttendancePage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-zinc-800 bg-obsidian-900 p-1">
+        <div className="grid grid-cols-2 rounded-xl border border-zinc-800 bg-obsidian-900 p-1 sm:inline-flex">
           <button
             onClick={() => setTab('daily')}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:px-4 ${
               tab === 'daily'
                 ? 'bg-gold-500 text-obsidian-950 shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-100'
@@ -163,7 +163,7 @@ export default function AttendancePage() {
           </button>
           <button
             onClick={() => setTab('monthly')}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition sm:px-4 ${
               tab === 'monthly'
                 ? 'bg-gold-500 text-obsidian-950 shadow-sm'
                 : 'text-zinc-400 hover:text-zinc-100'
@@ -261,7 +261,133 @@ export default function AttendancePage() {
 
           {/* Daily Roster */}
           <div className="samurai-card overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile Card View */}
+            <div className="divide-y divide-zinc-800/70 md:hidden">
+              {loadingDaily ? (
+                <p className="px-4 py-10 text-center text-xs text-zinc-500">
+                  Loading daily roster...
+                </p>
+              ) : roster.length === 0 ? (
+                <p className="px-4 py-12 text-center text-sm text-zinc-500">
+                  No active students found for the selected filter.
+                </p>
+              ) : (
+                roster.map((row) => {
+                  const draft = pendingMarks[row.student._id];
+                  return (
+                    <div key={row.student._id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <StudentAvatar
+                            src={row.student.profilePhoto}
+                            name={row.student.studentName}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-zinc-100">
+                              {row.student.studentName}
+                            </p>
+                            <p className="font-mono text-xs text-gold-400">
+                              {row.student.studentId}
+                            </p>
+                            <p className="text-[11px] text-zinc-400">
+                              {row.student.martialArtsStyle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right text-xs">
+                          {row.marked ? (
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
+                                row.status === 'Present'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'bg-rose-500/15 text-rose-400'
+                              }`}
+                            >
+                              {row.status}
+                            </span>
+                          ) : draft ? (
+                            <span className="rounded-full border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">
+                              Pending: {draft}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500">Not Marked</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {row.marked && row.remarks && (
+                        <p className="rounded-lg bg-obsidian-950/70 px-3 py-1.5 text-xs text-zinc-400">
+                          {row.remarks}
+                        </p>
+                      )}
+
+                      {!row.marked ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSingleMark(row, 'Present')}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-400"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Present
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSingleMark(row, 'Absent')}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 py-2.5 text-xs font-semibold text-rose-400"
+                          >
+                            <XCircle className="h-4 w-4" />
+                            Absent
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            disabled={row.status === 'Present'}
+                            onClick={() => handleSingleMark(row, 'Present')}
+                            className="rounded-xl border border-zinc-800 bg-obsidian-950 py-2 text-xs font-medium text-emerald-400 disabled:opacity-35"
+                          >
+                            Set Present
+                          </button>
+                          <button
+                            type="button"
+                            disabled={row.status === 'Absent'}
+                            onClick={() => handleSingleMark(row, 'Absent')}
+                            className="rounded-xl border border-zinc-800 bg-obsidian-950 py-2 text-xs font-medium text-rose-400 disabled:opacity-35"
+                          >
+                            Set Absent
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingRecord({
+                                _id: row.attendanceId,
+                                studentName: row.student.studentName,
+                                studentId: row.student.studentId,
+                                dateKey: date,
+                                status: row.status,
+                                remarks: row.remarks || '',
+                                billed: row.billed,
+                              })
+                            }
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-gold-500/35 bg-gold-500/10 py-2 text-xs font-semibold text-gold-300"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Tablet & Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                   <tr>
@@ -407,7 +533,84 @@ export default function AttendancePage() {
       ) : (
         /* Monthly Attendance History */
         <div className="samurai-card overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Card View */}
+          <div className="divide-y divide-zinc-800/70 md:hidden">
+            {loadingMonthly ? (
+              <p className="px-4 py-10 text-center text-xs text-zinc-500">
+                Loading monthly attendance...
+              </p>
+            ) : monthlyRecords.length === 0 ? (
+              <p className="px-4 py-12 text-center text-sm text-zinc-500">
+                No students found for this filter.
+              </p>
+            ) : (
+              monthlyRecords.map((rec) => (
+                <div key={rec.student._id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <StudentAvatar
+                        src={rec.student.profilePhoto}
+                        name={rec.student.studentName}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-zinc-100">
+                          {rec.student.studentName}
+                        </p>
+                        <p className="font-mono text-xs text-gold-400">{rec.student.studentId}</p>
+                        <p className="text-[11px] text-zinc-400">{rec.student.martialArtsStyle}</p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs">
+                      <span className="rounded-lg bg-emerald-500/15 px-2 py-1 font-bold text-emerald-400">
+                        P:{rec.presentCount}
+                      </span>
+                      <span className="rounded-lg bg-rose-500/15 px-2 py-1 font-bold text-rose-400">
+                        A:{rec.absentCount}
+                      </span>
+                      <span className="rounded-lg bg-sky-500/15 px-2 py-1 text-sky-400">
+                        {rec.attendancePercentage}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {rec.days.length === 0 ? (
+                    <p className="text-xs text-zinc-500">No entries in {month}</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {rec.days.map((d) => (
+                        <button
+                          type="button"
+                          key={d.dateKey}
+                          onClick={() =>
+                            setEditingRecord({
+                              _id: d._id,
+                              studentName: rec.student.studentName,
+                              studentId: rec.student.studentId,
+                              dateKey: d.dateKey,
+                              status: d.status,
+                              remarks: d.remarks || '',
+                              billed: d.billed,
+                            })
+                          }
+                          className={`rounded-lg border px-2 py-1 font-mono text-[11px] font-bold ${
+                            d.status === 'Present'
+                              ? 'border-emerald-500/25 bg-emerald-500/15 text-emerald-400'
+                              : 'border-rose-500/25 bg-rose-500/15 text-rose-400'
+                          }`}
+                        >
+                          {d.dateKey.slice(8)} {d.status === 'Present' ? 'P' : 'A'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Tablet & Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                 <tr>

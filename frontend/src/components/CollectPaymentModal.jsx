@@ -108,8 +108,8 @@ export default function CollectPaymentModal({ student, open, onClose, onSuccess 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
-      <div className="samurai-card w-full max-w-lg p-6 animate-fade-up">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="samurai-card my-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto p-5 animate-fade-up sm:p-6">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-500/15 text-gold-400">

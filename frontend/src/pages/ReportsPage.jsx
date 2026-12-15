@@ -313,12 +313,12 @@ export default function ReportsPage() {
       </div>
 
       {/* Report Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {REPORT_TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => switchTab(t.id)}
-            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+            className={`rounded-xl border px-3 py-2.5 text-center text-xs font-semibold transition sm:px-4 ${
               activeTab === t.id
                 ? 'border-gold-500/40 bg-gold-500/15 text-gold-300 shadow-gold-sm'
                 : 'border-zinc-800 bg-obsidian-900 text-zinc-400 hover:text-zinc-100'

@@ -292,10 +292,10 @@ export default function DashboardPage() {
             {feeReminders.map((rem) => (
               <div
                 key={rem._id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-4 py-3"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-4 py-3 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={`/students/${rem._id}`}
                       className="truncate text-sm font-semibold text-zinc-100 hover:text-gold-400"

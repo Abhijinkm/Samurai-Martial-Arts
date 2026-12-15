@@ -30,8 +30,8 @@ export default function PasswordModal({ open, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="samurai-card w-full max-w-md p-6 animate-fade-up">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="samurai-card my-auto max-h-[92dvh] w-full max-w-md overflow-y-auto p-5 animate-fade-up sm:p-6">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-2.5">
             <KeyRound className="h-5 w-5 text-gold-400" />

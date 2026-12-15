@@ -3,10 +3,30 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #070709;
     color: #f4f4f5;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  input[type='date'],
+  input[type='month'] {
+    color-scheme: dark;
   }
 
   ::-webkit-scrollbar {
@@ -33,7 +53,7 @@
     @apply samurai-card hover:border-gold-500/40 hover:shadow-gold;
   }
   .samurai-input {
-    @apply w-full rounded-xl border border-zinc-800 bg-obsidian-950/90 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-all duration-200 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20;
+    @apply w-full rounded-xl border border-zinc-800 bg-obsidian-950/90 px-3.5 py-2.5 text-base sm:text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-all duration-200 focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20;
   }
   .samurai-label {
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400;

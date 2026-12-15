@@ -9,10 +9,10 @@ export default function ReceiptModal({ receipt, onClose }) {
   const student = receipt.student || {};
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-2xl border border-gold-500/30 bg-obsidian-900 shadow-2xl animate-fade-up print-only-container">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="my-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gold-500/30 bg-obsidian-900 shadow-2xl animate-fade-up print-only-container">
         {/* Header Bar */}
-        <div className="no-print flex items-center justify-between border-b border-zinc-800 px-6 py-4">
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex items-center gap-2 text-emerald-400">
             <CheckCircle2 className="h-5 w-5" />
             <span className="text-sm font-semibold">Official Payment Receipt</span>

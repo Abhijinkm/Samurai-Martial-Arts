@@ -45,7 +45,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-obsidian-950 text-zinc-100">
+    <div className="flex min-h-[100dvh] bg-obsidian-950 text-zinc-100">
       {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div
@@ -56,7 +56,7 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-800/80 bg-obsidian-900/95 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-zinc-800/80 bg-obsidian-900/95 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl transition-transform duration-300 lg:static lg:max-w-none lg:translate-x-0 lg:pt-0 lg:pb-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -152,26 +152,28 @@ export default function Layout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         {/* Top Mobile/Desktop Bar */}
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800/80 bg-obsidian-950/85 px-4 py-3.5 backdrop-blur-md lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800/80 bg-obsidian-950/85 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-4 sm:py-3.5 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-zinc-800 bg-obsidian-800 p-2 text-zinc-200 hover:border-gold-500/40 lg:hidden"
+              className="shrink-0 rounded-xl border border-zinc-800 bg-obsidian-800 p-2 text-zinc-200 hover:border-gold-500/40 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-gold-500/90">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium uppercase tracking-widest text-gold-500/90 sm:text-xs">
                 Samurai Martial Arts Academy
               </p>
-              <p className="text-xs text-zinc-400">Abu Dhabi Management Portal</p>
+              <p className="truncate text-[11px] text-zinc-400 sm:text-xs">
+                Abu Dhabi Management Portal
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <span className="hidden rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-300 sm:inline-flex">
               {new Date().toLocaleDateString('en-AE', {
                 weekday: 'short',
@@ -183,7 +185,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">
+        <main className="flex-1 px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-6 lg:px-8">
           <div className="mx-auto max-w-7xl animate-fade-up">
             <Outlet />
           </div>

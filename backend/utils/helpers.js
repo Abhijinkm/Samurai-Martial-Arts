@@ -30,16 +30,29 @@ export const generateReceiptNumber = async () => {
   return `RCP-${year}-${String(seq).padStart(4, '0')}`;
 };
 
+const getDubaiDateParts = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    dateKey: `${map.year}-${map.month}-${map.day}`,
+    monthKey: `${map.year}-${map.month}`,
+  };
+};
+
 /**
  * Normalizes a date or YYYY-MM-DD string into { dateKey: 'YYYY-MM-DD', dateObj: Date (UTC midnight) }.
  */
 export const normalizeDateKey = (input) => {
   if (!input) {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    const dateKey = `${y}-${m}-${d}`;
+    const { dateKey } = getDubaiDateParts();
     return { dateKey, dateObj: new Date(`${dateKey}T00:00:00.000Z`) };
   }
 
@@ -60,9 +73,9 @@ export const normalizeDateKey = (input) => {
  * Returns start and end Date boundaries for a YYYY-MM month string (or current month).
  */
 export const getMonthBoundaries = (monthStr) => {
-  const now = new Date();
-  let year = now.getFullYear();
-  let month = now.getMonth() + 1;
+  const dubaiNow = getDubaiDateParts();
+  let year = dubaiNow.year;
+  let month = dubaiNow.month;
 
   if (monthStr && /^\d{4}-\d{2}$/.test(monthStr)) {
     const [y, m] = monthStr.split('-').map(Number);

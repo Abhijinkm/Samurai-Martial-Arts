@@ -8,6 +8,7 @@ import {
   syncExpiredMonthlyFees,
   toUtcDayStart,
 } from '../utils/helpers.js';
+import { getRevenueSummary } from '../utils/revenueHelper.js';
 
 /**
  * GET /api/reports/attendance/daily?date=YYYY-MM-DD&batch=...
@@ -131,10 +132,13 @@ export const getMonthlyFeeCollectionReport = async (req, res, next) => {
     };
     if (feePaymentType) filter.feePaymentType = feePaymentType;
 
-    const payments = await Payment.find(filter)
-      .populate('student', 'martialArtsStyle batch')
-      .sort({ paymentDate: -1 })
-      .lean();
+    const [payments, revSummary] = await Promise.all([
+      Payment.find(filter)
+        .populate('student', 'martialArtsStyle batch')
+        .sort({ paymentDate: -1 })
+        .lean(),
+      getRevenueSummary(monthKey),
+    ]);
 
     const totalCollected = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
     const monthlyPackageTotal = payments
@@ -152,6 +156,10 @@ export const getMonthlyFeeCollectionReport = async (req, res, next) => {
         totalCollected,
         monthlyPackageTotal,
         attendancePackageTotal,
+        monthlyManualIncome: revSummary.monthlyManualIncome,
+        totalMonthlyRevenue: revSummary.totalMonthlyRevenue,
+        totalCollectedAllTime: revSummary.totalCollectedFees,
+        totalReceiptsAllTime: revSummary.totalCollectedCount,
       },
       records: payments.map((p) => ({
         _id: p._id,

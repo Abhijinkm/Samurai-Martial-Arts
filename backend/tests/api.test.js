@@ -656,4 +656,50 @@ describe('Samurai Martial Arts Academy REST API', () => {
       .set('Authorization', `Bearer ${token}`);
     assert.equal(histAfter.body.records.some((r) => String(r._id) === attId1), false);
   });
+
+  it('aggregates totalMonthlyRevenue, monthlyFeeCollection, and all-time totalCollectedFees consistently', async () => {
+    const nowKey = new Date().toISOString().slice(0, 10);
+    const monthKey = nowKey.slice(0, 7);
+
+    // Add a manual Income entry for the current month
+    await request(app)
+      .post('/api/reports/ledger')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        entryType: 'Income',
+        dateKey: nowKey,
+        partyName: 'Uniform Sale',
+        category: 'Uniform & Gear Sale',
+        paymentSource: 'Cash',
+        amount: 200,
+      });
+
+    const dash = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(dash.status, 200);
+    assert.ok(dash.body.stats.totalCollectedFees > 0);
+    assert.ok(dash.body.stats.totalCollectedCount > 0);
+    assert.equal(
+      dash.body.stats.totalMonthlyRevenue,
+      dash.body.stats.monthlyFeeCollection + dash.body.stats.monthlyManualIncome
+    );
+    assert.equal(dash.body.stats.monthlyManualIncome, 200);
+
+    const overview = await request(app)
+      .get('/api/fees/overview')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(overview.status, 200);
+    assert.equal(overview.body.summary.totalCollectedFees, dash.body.stats.totalCollectedFees);
+    assert.equal(overview.body.summary.totalMonthlyRevenue, dash.body.stats.totalMonthlyRevenue);
+
+    const monthlyReport = await request(app)
+      .get(`/api/reports/fees/monthly?month=${monthKey}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(monthlyReport.status, 200);
+    assert.equal(
+      monthlyReport.body.summary.totalCollectedAllTime,
+      dash.body.stats.totalCollectedFees
+    );
+  });
 });

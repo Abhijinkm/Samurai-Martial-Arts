@@ -62,6 +62,15 @@ export default function FeesPage() {
   const [payments, setPayments] = useState([]);
   const [monthFilter, setMonthFilter] = useState(getCurrentMonthKey());
   const [totalCollected, setTotalCollected] = useState(0);
+  const [feeSummary, setFeeSummary] = useState({
+    monthKey: getCurrentMonthKey(),
+    monthlyFeeCollection: 0,
+    monthlyFeeCount: 0,
+    monthlyManualIncome: 0,
+    totalMonthlyRevenue: 0,
+    totalCollectedFees: 0,
+    totalCollectedCount: 0,
+  });
   const [loadingPayments, setLoadingPayments] = useState(false);
 
   const [payStudent, setPayStudent] = useState(null);
@@ -90,6 +99,7 @@ export default function FeesPage() {
         },
       });
       setOverview(data.students || []);
+      if (data.summary) setFeeSummary(data.summary);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load fee overview.');
     } finally {
@@ -140,6 +150,7 @@ export default function FeesPage() {
       });
       setPayments(data.payments || []);
       setTotalCollected(data.totalAmount || 0);
+      if (data.summary) setFeeSummary(data.summary);
     } catch {
       toast.error('Failed to load payment history.');
     } finally {
@@ -270,6 +281,46 @@ export default function FeesPage() {
         </div>
       </div>
 
+      {/* Total Monthly Revenue & Total Collected Fee Cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="samurai-card border-emerald-500/25 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Total Monthly Revenue ({feeSummary.monthKey || getCurrentMonthKey()})
+          </p>
+          <p className="mt-1 font-mono text-xl font-extrabold text-emerald-400">
+            {formatAED(feeSummary.totalMonthlyRevenue || 0)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            Fees {formatAED(feeSummary.monthlyFeeCollection || 0)} + Other{' '}
+            {formatAED(feeSummary.monthlyManualIncome || 0)}
+          </p>
+        </div>
+
+        <div className="samurai-card border-gold-500/25 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Monthly Fee Collection
+          </p>
+          <p className="mt-1 font-mono text-xl font-extrabold text-gold-300">
+            {formatAED(feeSummary.monthlyFeeCollection || 0)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            {feeSummary.monthlyFeeCount || 0} receipt(s) in {feeSummary.monthKey || getCurrentMonthKey()}
+          </p>
+        </div>
+
+        <div className="samurai-card border-sky-500/25 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            Total Collected Fee (All Time)
+          </p>
+          <p className="mt-1 font-mono text-xl font-extrabold text-sky-400">
+            {formatAED(feeSummary.totalCollectedFees || 0)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-500">
+            {feeSummary.totalCollectedCount || 0} total receipt(s) collected
+          </p>
+        </div>
+      </div>
+
       {/* Quick Fee Due Reminders Strip directly under Fee Collection */}
       {tab === 'collect' && reminderSummary.total > 0 && (
         <div className="samurai-card border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-obsidian-900 to-obsidian-900 p-4">
@@ -343,14 +394,35 @@ export default function FeesPage() {
               </select>
             ) : (
               <>
-                <input
-                  type="month"
-                  value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
-                  className="samurai-input"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="month"
+                    value={monthFilter}
+                    onChange={(e) => setMonthFilter(e.target.value)}
+                    className="samurai-input flex-1"
+                  />
+                  {monthFilter ? (
+                    <button
+                      type="button"
+                      onClick={() => setMonthFilter('')}
+                      className="samurai-btn-secondary shrink-0 px-3 py-2 text-xs"
+                    >
+                      All Months
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setMonthFilter(getCurrentMonthKey())}
+                      className="samurai-btn-secondary shrink-0 px-3 py-2 text-xs"
+                    >
+                      This Month
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center justify-between rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 py-2">
-                  <span className="text-xs text-zinc-300">Filtered Income:</span>
+                  <span className="text-xs text-zinc-300">
+                    {monthFilter ? `Collected (${monthFilter}):` : 'Total Collected (All):'}
+                  </span>
                   <span className="font-mono text-sm font-bold text-gold-300">
                     {formatAED(totalCollected)}
                   </span>

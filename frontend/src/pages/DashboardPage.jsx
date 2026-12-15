@@ -6,6 +6,8 @@ import {
   CalendarCheck2,
   UserX,
   Wallet,
+  TrendingUp,
+  BadgeDollarSign,
   AlertCircle,
   UserPlus,
   CreditCard,
@@ -51,8 +53,8 @@ export default function DashboardPage() {
   if (loading && !data) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="samurai-card h-32 animate-pulse bg-obsidian-800/60" />
           ))}
         </div>
@@ -123,11 +125,27 @@ export default function DashboardPage() {
       accent: 'text-rose-400 bg-rose-500/10 border-rose-500/25',
     },
     {
+      title: 'Total Monthly Revenue',
+      value: formatAED(stats.totalMonthlyRevenue || 0),
+      subtitle: `Fees ${formatAED(stats.monthlyFeeCollection || 0)} + Other ${formatAED(
+        stats.monthlyManualIncome || 0
+      )}`,
+      icon: TrendingUp,
+      accent: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+    },
+    {
       title: 'Monthly Fee Collection',
       value: formatAED(stats.monthlyFeeCollection || 0),
-      subtitle: `Month: ${data?.currentMonth || ''}`,
+      subtitle: `${stats.monthlyFeeCount ?? 0} receipt(s) • ${data?.currentMonth || ''}`,
       icon: Wallet,
       accent: 'text-gold-300 bg-gold-500/15 border-gold-500/30',
+    },
+    {
+      title: 'Total Collected Fees',
+      value: formatAED(stats.totalCollectedFees || 0),
+      subtitle: `${stats.totalCollectedCount ?? 0} total receipt(s) (All Time)`,
+      icon: BadgeDollarSign,
+      accent: 'text-sky-300 bg-sky-500/15 border-sky-500/30',
     },
     {
       title: 'Pending Fees',
@@ -157,7 +175,7 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
@@ -189,9 +207,11 @@ export default function DashboardPage() {
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="font-display text-base font-bold text-gold-400">
-                6-Month Fee Collection Trend
+                6-Month Revenue Trend
               </h2>
-              <p className="text-xs text-zinc-400">Aggregated from confirmed payment receipts</p>
+              <p className="text-xs text-zinc-400">
+                Aggregated from fee receipts and daily income entries
+              </p>
             </div>
             <Link
               to="/reports"

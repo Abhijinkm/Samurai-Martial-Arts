@@ -1,8 +1,16 @@
 import Student from '../models/Student.js';
 import Attendance from '../models/Attendance.js';
 import Payment from '../models/Payment.js';
-import { getMonthBoundaries, normalizeDateKey, syncExpiredMonthlyFees } from '../utils/helpers.js';
+import AccountEntry from '../models/AccountEntry.js';
+import {
+  getEffectiveDueDate,
+  getMonthBoundaries,
+  normalizeDateKey,
+  syncExpiredMonthlyFees,
+  toUtcDayStart,
+} from '../utils/helpers.js';
 import { computeFeeReminders } from '../utils/reminderHelper.js';
+import { getRevenueSummary } from '../utils/revenueHelper.js';
 
 /**
  * GET /api/dashboard
@@ -20,21 +28,17 @@ export const getDashboardStats = async (req, res, next) => {
       activeStudents,
       todayPresent,
       todayAbsent,
-      monthlyPaymentsAgg,
+      revenueSummary,
       recentPayments,
       recentAdmissions,
       styleDistribution,
-      activeMonthlyPending,
-      attendanceCountStudents,
+      activeStudentsList,
     ] = await Promise.all([
       Student.countDocuments(),
       Student.countDocuments({ status: 'Active' }),
       Attendance.countDocuments({ dateKey: todayKey, status: 'Present' }),
       Attendance.countDocuments({ dateKey: todayKey, status: 'Absent' }),
-      Payment.aggregate([
-        { $match: { paymentDate: { $gte: monthStart, $lte: monthEnd } } },
-        { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
-      ]),
+      getRevenueSummary(monthKey),
       Payment.find()
         .populate('student', 'studentName studentId profilePhoto batch')
         .sort({ paymentDate: -1, createdAt: -1 })
@@ -50,76 +54,95 @@ export const getDashboardStats = async (req, res, next) => {
         { $group: { _id: '$martialArtsStyle', count: { $sum: 1 } } },
         { $sort: { count: -1 } },
       ]),
-      Student.find({
-        status: 'Active',
-        feePaymentType: { $ne: 'Attendance Count Package' },
-        $or: [
-          { feeStatus: { $in: ['Pending', 'Expired'] } },
-          { nextDueDate: { $lt: todayStart } },
-        ],
-      })
-        .select('monthlyFee')
-        .lean(),
-      Student.find({
-        status: 'Active',
-        feePaymentType: 'Attendance Count Package',
-      })
-        .select('_id pricePerClass monthlyFee')
+      Student.find({ status: 'Active' })
+        .select(
+          '_id feePaymentType feeStatus monthlyFee pricePerClass nextDueDate lastPaymentDate joiningDate reminderMode reminderClassCount'
+        )
         .lean(),
     ]);
 
-    // Calculate unbilled attendance fees for Attendance Count Package students
-    let attendancePendingCount = 0;
-    let attendancePendingAmount = 0;
-    if (attendanceCountStudents.length > 0) {
-      const studentMap = new Map(
-        attendanceCountStudents.map((s) => [
-          String(s._id),
-          s.pricePerClass || s.monthlyFee || 0,
-        ])
-      );
-      const unbilledAgg = await Attendance.aggregate([
-        {
-          $match: {
-            student: { $in: attendanceCountStudents.map((s) => s._id) },
-            status: 'Present',
-            billed: false,
-          },
-        },
-        { $group: { _id: '$student', count: { $sum: 1 } } },
-      ]);
-      for (const row of unbilledAgg) {
-        if (row.count > 0) {
-          attendancePendingCount += 1;
-          attendancePendingAmount += row.count * (studentMap.get(String(row._id)) || 0);
+    const activeIds = activeStudentsList.map((s) => s._id);
+    const unbilledAgg =
+      activeIds.length > 0
+        ? await Attendance.aggregate([
+            {
+              $match: {
+                student: { $in: activeIds },
+                status: 'Present',
+                billed: false,
+              },
+            },
+            { $group: { _id: '$student', count: { $sum: 1 } } },
+          ])
+        : [];
+    const unbilledMap = new Map(unbilledAgg.map((row) => [String(row._id), row.count]));
+
+    let pendingFeesCount = 0;
+    let pendingFeesAmount = 0;
+    for (const s of activeStudentsList) {
+      const count = unbilledMap.get(String(s._id)) || 0;
+      const threshold = Number(s.reminderClassCount) > 0 ? Number(s.reminderClassCount) : 8;
+      const mode = s.reminderMode || 'both';
+      const effectiveDue = getEffectiveDueDate(s);
+      const dueStart = toUtcDayStart(effectiveDue);
+      const dateDue = Boolean(dueStart && dueStart <= todayStart);
+
+      if (s.feePaymentType !== 'Attendance Count Package') {
+        const countDue = mode !== 'date' && count >= threshold;
+        const isDue =
+          s.feeStatus === 'Pending' || s.feeStatus === 'Expired' || dateDue || countDue;
+        if (isDue) {
+          pendingFeesCount += 1;
+          pendingFeesAmount += Number(s.monthlyFee || 0);
         }
+      } else if (count > 0 || dateDue) {
+        const rate = s.pricePerClass || s.monthlyFee || 0;
+        pendingFeesCount += 1;
+        pendingFeesAmount += count > 0 ? count * rate : Number(s.monthlyFee || 0);
       }
     }
 
-    const monthlyPendingAmount = activeMonthlyPending.reduce(
-      (sum, s) => sum + (s.monthlyFee || 0),
-      0
+    const {
+      monthlyFeeCollection,
+      monthlyFeeCount,
+      totalCollectedFees,
+      totalCollectedCount,
+      monthlyManualIncome,
+      totalMonthlyRevenue,
+    } = revenueSummary;
+
+    // Build 6-month revenue trend from real Payment + manual Income records
+    const sixMonthsAgo = new Date(
+      Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - 5, 1)
     );
+    const sixMonthKeys = [];
+    for (let i = 5; i >= 0; i--) {
+      const dt = new Date(
+        Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - i, 1)
+      );
+      sixMonthKeys.push(
+        `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`
+      );
+    }
 
-    const pendingFeesCount = activeMonthlyPending.length + attendancePendingCount;
-    const pendingFeesAmount = monthlyPendingAmount + attendancePendingAmount;
-    const monthlyFeeCollection = monthlyPaymentsAgg[0]?.total || 0;
-
-    // Build 6-month revenue trend from real Payment records
-    const sixMonthsAgo = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - 5, 1));
-    const trendAgg = await Payment.aggregate([
-      { $match: { paymentDate: { $gte: sixMonthsAgo, $lte: monthEnd } } },
-      {
-        $group: {
-          _id: {
-            year: { $year: '$paymentDate' },
-            month: { $month: '$paymentDate' },
+    const [trendAgg, manualTrendAgg] = await Promise.all([
+      Payment.aggregate([
+        { $match: { paymentDate: { $gte: sixMonthsAgo, $lte: monthEnd } } },
+        {
+          $group: {
+            _id: {
+              year: { $year: '$paymentDate' },
+              month: { $month: '$paymentDate' },
+            },
+            total: { $sum: '$amount' },
+            count: { $sum: 1 },
           },
-          total: { $sum: '$amount' },
-          count: { $sum: 1 },
         },
-      },
-      { $sort: { '_id.year': 1, '_id.month': 1 } },
+      ]),
+      AccountEntry.aggregate([
+        { $match: { entryType: 'Income', month: { $in: sixMonthKeys } } },
+        { $group: { _id: '$month', total: { $sum: '$amount' } } },
+      ]),
     ]);
 
     const trendMap = new Map(
@@ -128,10 +151,15 @@ export const getDashboardStats = async (req, res, next) => {
         t.total,
       ])
     );
+    for (const m of manualTrendAgg) {
+      trendMap.set(m._id, (trendMap.get(m._id) || 0) + Number(m.total || 0));
+    }
 
     const revenueTrend = [];
     for (let i = 5; i >= 0; i--) {
-      const dt = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - i, 1));
+      const dt = new Date(
+        Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - i, 1)
+      );
       const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
       const label = dt.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
       revenueTrend.push({
@@ -153,6 +181,11 @@ export const getDashboardStats = async (req, res, next) => {
         todayPresent,
         todayAbsent,
         monthlyFeeCollection,
+        monthlyFeeCount,
+        monthlyManualIncome,
+        totalMonthlyRevenue,
+        totalCollectedFees,
+        totalCollectedCount,
         pendingFeesCount,
         pendingFeesAmount,
         dueRemindersCount: reminderResult.summary.total,

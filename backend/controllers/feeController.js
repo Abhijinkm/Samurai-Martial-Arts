@@ -11,6 +11,7 @@ import {
   toUtcDayStart,
 } from '../utils/helpers.js';
 import { computeFeeReminders } from '../utils/reminderHelper.js';
+import { getRevenueSummary } from '../utils/revenueHelper.js';
 import { getPackageMonths } from '../config/constants.js';
 
 /**
@@ -134,9 +135,12 @@ export const getFeeOverview = async (req, res, next) => {
       }
     }
 
+    const summary = await getRevenueSummary();
+
     res.json({
       success: true,
       count: overview.length,
+      summary,
       students: overview,
     });
   } catch (error) {
@@ -202,7 +206,7 @@ export const collectPayment = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Student not found.' });
     }
 
-    const payDate = paymentDate ? new Date(paymentDate) : new Date();
+    const payDate = paymentDate ? normalizeDateKey(paymentDate).dateObj : normalizeDateKey().dateObj;
     const receiptNumber = await generateReceiptNumber();
 
     if (student.feePaymentType !== 'Attendance Count Package') {
@@ -370,11 +374,14 @@ export const getPayments = async (req, res, next) => {
       ];
     }
 
-    const payments = await Payment.find(filter)
-      .populate('student', 'studentName studentId martialArtsStyle batch phoneNumber profilePhoto')
-      .populate('collectedBy', 'name')
-      .sort({ paymentDate: -1, createdAt: -1 })
-      .lean();
+    const [payments, summary] = await Promise.all([
+      Payment.find(filter)
+        .populate('student', 'studentName studentId martialArtsStyle batch phoneNumber profilePhoto')
+        .populate('collectedBy', 'name')
+        .sort({ paymentDate: -1, createdAt: -1 })
+        .lean(),
+      getRevenueSummary(month && /^\d{4}-\d{2}$/.test(month) ? month : undefined),
+    ]);
 
     const totalAmount = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
 
@@ -382,6 +389,7 @@ export const getPayments = async (req, res, next) => {
       success: true,
       count: payments.length,
       totalAmount,
+      summary,
       payments,
     });
   } catch (error) {
@@ -566,8 +574,8 @@ export const quickRenewMonthlyFee = async (req, res, next) => {
       });
     }
 
-    const { dateObj: todayStart } = normalizeDateKey();
-    const payDate = new Date();
+    const { dateKey: todayKey, dateObj: todayStart } = normalizeDateKey();
+    const payDate = todayStart;
     const months = getPackageMonths(student.feePaymentType);
 
     // If renewing ahead of expiry, extend from existing nextDueDate; otherwise from today
@@ -587,7 +595,7 @@ export const quickRenewMonthlyFee = async (req, res, next) => {
       amount,
       paymentDate: payDate,
       paymentMethod: req.body.paymentMethod || 'Cash',
-      billingMonth: payDate.toISOString().slice(0, 7),
+      billingMonth: todayKey.slice(0, 7),
       nextDueDate,
       status: 'Paid',
       notes: 'Quick Renew (Same Monthly Fee)',

@@ -401,9 +401,13 @@ export default function ReportsPage() {
               )}
               {activeTab === 'monthly-fees' && (
                 <>
-                  <p className="text-zinc-400">Transactions: {summary.totalTransactions || 0}</p>
+                  <p className="text-zinc-400">
+                    Transactions: {summary.totalTransactions || 0} • Fees Collected:{' '}
+                    {formatAED(summary.totalCollected || 0)}
+                  </p>
                   <p className="font-mono font-bold text-gold-300">
-                    Total: {formatAED(summary.totalCollected || 0)}
+                    Monthly Revenue: {formatAED(summary.totalMonthlyRevenue ?? summary.totalCollected ?? 0)} • All-Time:{' '}
+                    {formatAED(summary.totalCollectedAllTime ?? summary.totalCollected ?? 0)}
                   </p>
                 </>
               )}

@@ -152,7 +152,7 @@ export default function Layout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
         {/* Top Mobile/Desktop Bar */}
         <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800/80 bg-obsidian-950/85 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-4 sm:py-3.5 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -185,7 +185,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="flex-1 px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-6 lg:px-8">
+        <main className="min-w-0 flex-1 px-3 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-6 lg:px-8">
           <div className="mx-auto max-w-7xl animate-fade-up">
             <Outlet />
           </div>

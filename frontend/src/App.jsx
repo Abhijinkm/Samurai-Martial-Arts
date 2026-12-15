@@ -16,7 +16,7 @@ function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-obsidian-950 text-gold-400">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-obsidian-950 text-gold-400">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-gold-500 border-t-transparent" />
           <p className="mt-3 text-xs uppercase tracking-widest text-zinc-400">

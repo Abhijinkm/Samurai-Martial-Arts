@@ -393,20 +393,19 @@ export default function AttendancePage() {
                   <tr>
                     <th className="px-5 py-3.5">Student</th>
                     <th className="px-4 py-3.5">Martial Arts Style</th>
-                    <th className="px-4 py-3.5">Current Status</th>
                     <th className="px-5 py-3.5 text-right">Mark / Update</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/70">
                   {loadingDaily ? (
                     <tr>
-                      <td colSpan="4" className="px-5 py-10 text-center text-xs text-zinc-500">
+                      <td colSpan="3" className="px-5 py-10 text-center text-xs text-zinc-500">
                         Loading daily roster...
                       </td>
                     </tr>
                   ) : roster.length === 0 ? (
                     <tr>
-                      <td colSpan="4" className="px-5 py-12 text-center text-sm text-zinc-500">
+                      <td colSpan="3" className="px-5 py-12 text-center text-sm text-zinc-500">
                         No active students found for the selected filter.
                       </td>
                     </tr>
@@ -429,35 +428,19 @@ export default function AttendancePage() {
                                 <p className="font-mono text-xs text-gold-400">
                                   {row.student.studentId}
                                 </p>
+                                {row.marked && row.remarks && (
+                                  <p className="mt-0.5 text-[11px] text-zinc-400">{row.remarks}</p>
+                                )}
+                                {!row.marked && draft && (
+                                  <span className="mt-1 inline-block rounded-full border border-gold-500/40 bg-gold-500/10 px-2 py-0.5 text-[10px] font-semibold text-gold-300">
+                                    Pending Save: {draft}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-3.5 text-xs">
                             <p className="text-zinc-200">{row.student.martialArtsStyle}</p>
-                          </td>
-                          <td className="px-4 py-3.5 text-xs">
-                            {row.marked ? (
-                              <div>
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
-                                    row.status === 'Present'
-                                      ? 'bg-emerald-500/15 text-emerald-400'
-                                      : 'bg-rose-500/15 text-rose-400'
-                                  }`}
-                                >
-                                  {row.status}
-                                </span>
-                                {row.remarks && (
-                                  <p className="mt-1 text-[11px] text-zinc-400">{row.remarks}</p>
-                                )}
-                              </div>
-                            ) : draft ? (
-                              <span className="rounded-full border border-gold-500/40 bg-gold-500/10 px-2.5 py-0.5 font-semibold text-gold-300">
-                                Pending Save: {draft}
-                              </span>
-                            ) : (
-                              <span className="text-zinc-500">Not Marked</span>
-                            )}
                           </td>
                           <td className="px-5 py-3.5 text-right">
                             <div className="inline-flex items-center gap-2">
@@ -486,17 +469,25 @@ export default function AttendancePage() {
                                     type="button"
                                     disabled={row.status === 'Present'}
                                     onClick={() => handleSingleMark(row, 'Present')}
-                                    className="rounded-lg border border-zinc-800 bg-obsidian-950 px-2.5 py-1.5 text-xs text-emerald-400 disabled:opacity-35"
+                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                      row.status === 'Present'
+                                        ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                                        : 'border-zinc-800 bg-obsidian-950 text-emerald-400 hover:border-emerald-500/40'
+                                    }`}
                                   >
-                                    Set Present
+                                    {row.status === 'Present' ? 'Present' : 'Set Present'}
                                   </button>
                                   <button
                                     type="button"
                                     disabled={row.status === 'Absent'}
                                     onClick={() => handleSingleMark(row, 'Absent')}
-                                    className="rounded-lg border border-zinc-800 bg-obsidian-950 px-2.5 py-1.5 text-xs text-rose-400 disabled:opacity-35"
+                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                      row.status === 'Absent'
+                                        ? 'border-rose-500/50 bg-rose-500/20 text-rose-300'
+                                        : 'border-zinc-800 bg-obsidian-950 text-rose-400 hover:border-rose-500/40'
+                                    }`}
                                   >
-                                    Set Absent
+                                    {row.status === 'Absent' ? 'Absent' : 'Set Absent'}
                                   </button>
                                   <button
                                     type="button"

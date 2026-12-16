@@ -34,7 +34,7 @@ export default function FeesPage() {
   const [overview, setOverview] = useState([]);
   const [search, setSearch] = useState('');
   const [feeType, setFeeType] = useState('');
-  const [feeStatus, setFeeStatus] = useState('');
+  const [feeStatus, setFeeStatus] = useState('Pending');
   const [loadingOverview, setLoadingOverview] = useState(true);
 
   // Reminders state
@@ -370,9 +370,9 @@ export default function FeesPage() {
                 onChange={(e) => setFeeStatus(e.target.value)}
                 className="samurai-input"
               >
-                <option value="">All Fee Statuses</option>
-                <option value="Pending">Pending / Expired</option>
-                <option value="Paid">Paid</option>
+                <option value="Pending">Due / Pending Only (Hide Paid)</option>
+                <option value="">All Students (Include Paid)</option>
+                <option value="Paid">Paid Only</option>
               </select>
             ) : (
               <>
@@ -425,8 +425,14 @@ export default function FeesPage() {
                 Loading student fee profiles...
               </p>
             ) : overview.length === 0 ? (
-              <p className="px-4 py-12 text-center text-sm text-zinc-500">
-                No active students match your filters.
+              <p
+                className={`px-4 py-12 text-center text-sm ${
+                  feeStatus === 'Pending' ? 'text-emerald-400' : 'text-zinc-500'
+                }`}
+              >
+                {feeStatus === 'Pending'
+                  ? 'All active student fees are paid! Switch filter to "All Students" to view paid profiles.'
+                  : 'No active students match your filters.'}
               </p>
             ) : (
               overview.map((st) => (
@@ -524,8 +530,15 @@ export default function FeesPage() {
                   </tr>
                 ) : overview.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="px-5 py-12 text-center text-sm text-zinc-500">
-                      No active students match your filters.
+                    <td
+                      colSpan="6"
+                      className={`px-5 py-12 text-center text-sm ${
+                        feeStatus === 'Pending' ? 'text-emerald-400' : 'text-zinc-500'
+                      }`}
+                    >
+                      {feeStatus === 'Pending'
+                        ? 'All active student fees are paid! Switch filter to "All Students" to view paid profiles.'
+                        : 'No active students match your filters.'}
                     </td>
                   </tr>
                 ) : (

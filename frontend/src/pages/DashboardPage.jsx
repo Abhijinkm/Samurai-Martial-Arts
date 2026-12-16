@@ -15,7 +15,6 @@ import {
   RefreshCw,
   BellRing,
   MessageCircle,
-  RotateCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -23,16 +22,12 @@ import {
   buildWhatsAppReminderUrl,
   formatAED,
   formatDate,
-  isSubscriptionPackage,
 } from '../utils/formatters';
 import StudentAvatar from '../components/StudentAvatar';
-import ReceiptModal from '../components/ReceiptModal';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [renewingId, setRenewingId] = useState(null);
-  const [receipt, setReceipt] = useState(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -69,20 +64,6 @@ export default function DashboardPage() {
   const reminderSummary = data?.feeReminders?.summary || {};
   const revenueTrend = data?.revenueTrend || [];
   const styleDistribution = data?.styleDistribution || [];
-
-  const handleQuickSameFeeRenew = async (student) => {
-    setRenewingId(student._id);
-    try {
-      const res = await api.post(`/fees/quick-renew/${student._id}`, { paymentMethod: 'Cash' });
-      toast.success(res.data.message);
-      setReceipt(res.data.payment);
-      loadDashboard();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Quick renew failed.');
-    } finally {
-      setRenewingId(null);
-    }
-  };
 
   const handleLogReminder = async (studentId) => {
     try {
@@ -352,17 +333,6 @@ export default function DashboardPage() {
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                   </a>
-                  {isSubscriptionPackage(rem.feePaymentType) && (
-                    <button
-                      onClick={() => handleQuickSameFeeRenew(rem)}
-                      disabled={renewingId === rem._id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-gold-500/35 bg-gold-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-gold-300 hover:bg-gold-500/20"
-                      title="1-Click Same Fee Monthly Renewal"
-                    >
-                      <RotateCw className={`h-3 w-3 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
-                      Renew
-                    </button>
-                  )}
                 </div>
               </div>
             ))}
@@ -474,7 +444,6 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );
 }

@@ -8,7 +8,6 @@ import {
   Wallet,
   Clock,
   BellRing,
-  RotateCw,
   MessageCircle,
   Check,
 } from 'lucide-react';
@@ -51,7 +50,6 @@ export default function FeesPage() {
   const [reminderTypeFilter, setReminderTypeFilter] = useState('');
   const [urgencyFilter, setUrgencyFilter] = useState('');
   const [loadingReminders, setLoadingReminders] = useState(false);
-  const [renewingId, setRenewingId] = useState(null);
 
   // Pending state
   const [pendingFees, setPendingFees] = useState([]);
@@ -199,22 +197,6 @@ export default function FeesPage() {
       fetchReminders();
     } catch {
       toast.error('Failed to log reminder.');
-    }
-  };
-
-  const handleQuickSameFeeRenew = async (student) => {
-    setRenewingId(student._id);
-    try {
-      const { data } = await api.post(`/fees/quick-renew/${student._id}`, {
-        paymentMethod: 'Cash',
-      });
-      toast.success(data.message);
-      setReceipt(data.payment);
-      refreshCurrentTab();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Quick renew failed.');
-    } finally {
-      setRenewingId(null);
     }
   };
 
@@ -507,21 +489,9 @@ export default function FeesPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {isSubscriptionPackage(st.feePaymentType) && (
-                      <button
-                        onClick={() => handleQuickSameFeeRenew(st)}
-                        disabled={renewingId === st._id}
-                        className="samurai-btn-secondary flex-1 py-2 text-xs"
-                      >
-                        <RotateCw
-                          className={`h-3.5 w-3.5 ${renewingId === st._id ? 'animate-spin' : ''}`}
-                        />
-                        Same Fee
-                      </button>
-                    )}
                     <button
                       onClick={() => setPayStudent(st)}
-                      className="samurai-btn-primary flex-1 py-2 text-xs"
+                      className="samurai-btn-primary w-full py-2 text-xs"
                     >
                       <Wallet className="h-3.5 w-3.5" />
                       Collect Fee
@@ -627,17 +597,6 @@ export default function FeesPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {isSubscriptionPackage(st.feePaymentType) && (
-                            <button
-                              onClick={() => handleQuickSameFeeRenew(st)}
-                              disabled={renewingId === st._id}
-                              className="samurai-btn-secondary py-1.5 text-xs"
-                              title={`Renew ${formatAED(st.monthlyFee)} with 1 click`}
-                            >
-                              <RotateCw className={`h-3.5 w-3.5 ${renewingId === st._id ? 'animate-spin' : ''}`} />
-                              Same Fee Renew
-                            </button>
-                          )}
                           <button
                             onClick={() => setPayStudent(st)}
                             className="samurai-btn-primary py-1.5 text-xs"
@@ -797,18 +756,6 @@ export default function FeesPage() {
                       >
                         <Check className="h-4 w-4" />
                       </button>
-                      {isSubscriptionPackage(rem.feePaymentType) && (
-                        <button
-                          onClick={() => handleQuickSameFeeRenew(rem)}
-                          disabled={renewingId === rem._id}
-                          className="samurai-btn-secondary flex-1 py-2 text-xs"
-                        >
-                          <RotateCw
-                            className={`h-3.5 w-3.5 ${renewingId === rem._id ? 'animate-spin' : ''}`}
-                          />
-                          Same Fee
-                        </button>
-                      )}
                       <button
                         onClick={() => setPayStudent(rem)}
                         className="samurai-btn-primary flex-1 py-2 text-xs"
@@ -920,17 +867,6 @@ export default function FeesPage() {
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
-                            {isSubscriptionPackage(rem.feePaymentType) && (
-                              <button
-                                onClick={() => handleQuickSameFeeRenew(rem)}
-                                disabled={renewingId === rem._id}
-                                className="samurai-btn-secondary py-1.5 text-xs"
-                                title="1-Click Same Fee Monthly Renewal"
-                              >
-                                <RotateCw className={`h-3.5 w-3.5 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
-                                Same Fee
-                              </button>
-                            )}
                             <button
                               onClick={() => setPayStudent(rem)}
                               className="samurai-btn-primary py-1.5 text-xs"

@@ -421,6 +421,63 @@ export const getReceiptById = async (req, res, next) => {
 };
 
 /**
+ * DELETE /api/fees/payments/:id
+ * Deletes a mistaken/duplicate payment receipt, unbills linked attendance records,
+ * and recalculates the student's fee status and nextDueDate from remaining payments.
+ */
+export const deletePayment = async (req, res, next) => {
+  try {
+    const payment = await Payment.findById(req.params.id);
+    if (!payment) {
+      return res.status(404).json({ success: false, message: 'Payment receipt not found.' });
+    }
+
+    const studentId = payment.student;
+    await Promise.all([
+      Attendance.updateMany(
+        { paymentId: payment._id },
+        { $set: { billed: false, paymentId: null } }
+      ),
+      Payment.deleteOne({ _id: payment._id }),
+    ]);
+
+    const student = await Student.findById(studentId);
+    if (student) {
+      const latestPayment = await Payment.findOne({ student: student._id })
+        .sort({ paymentDate: -1, createdAt: -1 })
+        .lean();
+
+      if (latestPayment) {
+        student.lastPaymentDate = latestPayment.paymentDate;
+        student.nextDueDate =
+          latestPayment.nextDueDate ||
+          (student.feePaymentType === 'Attendance Count Package'
+            ? addMonths(latestPayment.paymentDate, 1)
+            : addMonths(latestPayment.paymentDate, getPackageMonths(student.feePaymentType)));
+        const { dateObj: todayStart } = normalizeDateKey();
+        const dueStart = toUtcDayStart(student.nextDueDate);
+        student.feeStatus = dueStart && dueStart < todayStart ? 'Expired' : 'Paid';
+      } else {
+        student.lastPaymentDate = null;
+        student.feeStatus = 'Pending';
+        student.nextDueDate =
+          student.feePaymentType === 'Attendance Count Package'
+            ? addMonths(student.joiningDate || new Date(), 1)
+            : student.joiningDate || null;
+      }
+      await student.save();
+    }
+
+    res.json({
+      success: true,
+      message: `Deleted receipt ${payment.receiptNumber} (${payment.studentName}).`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * GET /api/fees/pending
  */
 export const getPendingFees = async (req, res, next) => {

@@ -701,5 +701,25 @@ describe('Samurai Martial Arts Academy REST API', () => {
       monthlyReport.body.summary.totalCollectedAllTime,
       dash.body.stats.totalCollectedFees
     );
+
+    // Deleting a mistaken payment receipt rolls back monthlyFeeCollection and unbills attendance
+    const payList = await request(app)
+      .get('/api/fees/payments')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(payList.status, 200);
+    const targetPay = payList.body.payments[0];
+
+    const delPayRes = await request(app)
+      .delete(`/api/fees/payments/${targetPay._id}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(delPayRes.status, 200);
+
+    const dashAfterDel = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(
+      dashAfterDel.body.stats.totalCollectedFees,
+      dash.body.stats.totalCollectedFees - targetPay.amount
+    );
   });
 });

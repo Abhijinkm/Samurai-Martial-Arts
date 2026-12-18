@@ -35,6 +35,8 @@ export default function StudentProfilePage() {
   const [payOpen, setPayOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [editingAttendance, setEditingAttendance] = useState(null);
+  const [deletePayTarget, setDeletePayTarget] = useState(null);
+  const [deletingPay, setDeletingPay] = useState(false);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -73,6 +75,21 @@ export default function StudentProfilePage() {
       setReceipt(data.receipt);
     } catch {
       toast.error('Failed to load receipt.');
+    }
+  };
+
+  const handleDeletePayment = async () => {
+    if (!deletePayTarget) return;
+    setDeletingPay(true);
+    try {
+      const { data } = await api.delete(`/fees/payments/${deletePayTarget._id}`);
+      toast.success(data.message || 'Payment receipt deleted.');
+      setDeletePayTarget(null);
+      loadProfile();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete receipt.');
+    } finally {
+      setDeletingPay(false);
     }
   };
 
@@ -300,7 +317,7 @@ export default function StudentProfilePage() {
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="font-mono text-sm font-bold text-emerald-400">
                       {formatAED(pay.amount)}
                     </span>
@@ -310,6 +327,13 @@ export default function StudentProfilePage() {
                       title="View Receipt"
                     >
                       <Receipt className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => setDeletePayTarget(pay)}
+                      className="rounded-lg border border-zinc-800 bg-obsidian-900 p-2 text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10"
+                      title="Delete Receipt"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -354,6 +378,18 @@ export default function StudentProfilePage() {
         record={editingAttendance}
         onClose={() => setEditingAttendance(null)}
         onSaved={() => loadProfile()}
+      />
+
+      <ConfirmModal
+        open={Boolean(deletePayTarget)}
+        title="Delete Payment Receipt"
+        message={`Delete receipt ${deletePayTarget?.receiptNumber} (${formatAED(
+          deletePayTarget?.amount
+        )})? This will recalculate the student's fee status and monthly revenue.`}
+        confirmLabel="Delete Receipt"
+        loading={deletingPay}
+        onConfirm={handleDeletePayment}
+        onClose={() => setDeletePayTarget(null)}
       />
     </div>
   );

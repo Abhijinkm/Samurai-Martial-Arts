@@ -10,11 +10,13 @@ import {
   BellRing,
   MessageCircle,
   Check,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import StudentAvatar from '../components/StudentAvatar';
 import CollectPaymentModal from '../components/CollectPaymentModal';
+import ConfirmModal from '../components/ConfirmModal';
 import ReceiptModal from '../components/ReceiptModal';
 import {
   SUBSCRIPTION_PACKAGES,
@@ -73,6 +75,8 @@ export default function FeesPage() {
 
   const [payStudent, setPayStudent] = useState(null);
   const [receipt, setReceipt] = useState(null);
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState(null);
+  const [deletingPayment, setDeletingPayment] = useState(false);
 
   const switchTab = (nextTab) => {
     setTab(nextTab);
@@ -197,6 +201,21 @@ export default function FeesPage() {
       fetchReminders();
     } catch {
       toast.error('Failed to log reminder.');
+    }
+  };
+
+  const handleDeletePayment = async () => {
+    if (!deletePaymentTarget) return;
+    setDeletingPayment(true);
+    try {
+      const { data } = await api.delete(`/fees/payments/${deletePaymentTarget._id}`);
+      toast.success(data.message || 'Payment receipt deleted.');
+      setDeletePaymentTarget(null);
+      refreshCurrentTab();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete payment receipt.');
+    } finally {
+      setDeletingPayment(false);
     }
   };
 
@@ -1094,13 +1113,22 @@ export default function FeesPage() {
                     </span>
                     <span>{formatDate(pay.paymentDate)}</span>
                   </div>
-                  <button
-                    onClick={() => openReceipt(pay._id)}
-                    className="samurai-btn-secondary w-full py-2 text-xs"
-                  >
-                    <Receipt className="h-3.5 w-3.5" />
-                    View Receipt
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => openReceipt(pay._id)}
+                      className="samurai-btn-secondary flex-1 py-2 text-xs"
+                    >
+                      <Receipt className="h-3.5 w-3.5" />
+                      View Receipt
+                    </button>
+                    <button
+                      onClick={() => setDeletePaymentTarget(pay)}
+                      className="inline-flex items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/20"
+                      title="Delete Receipt"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -1162,13 +1190,22 @@ export default function FeesPage() {
                         {formatAED(pay.amount)}
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => openReceipt(pay._id)}
-                          className="samurai-btn-secondary py-1.5 text-xs"
-                        >
-                          <Receipt className="h-3.5 w-3.5" />
-                          View
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => openReceipt(pay._id)}
+                            className="samurai-btn-secondary py-1.5 text-xs"
+                          >
+                            <Receipt className="h-3.5 w-3.5" />
+                            View
+                          </button>
+                          <button
+                            onClick={() => setDeletePaymentTarget(pay)}
+                            className="rounded-lg border border-zinc-800 bg-obsidian-950 p-2 text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10"
+                            title="Delete Receipt"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1190,6 +1227,18 @@ export default function FeesPage() {
       />
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+
+      <ConfirmModal
+        open={Boolean(deletePaymentTarget)}
+        title="Delete Payment Receipt"
+        message={`Delete receipt ${deletePaymentTarget?.receiptNumber} (${formatAED(
+          deletePaymentTarget?.amount
+        )}) for ${deletePaymentTarget?.studentName}? Monthly revenue and student due status will recalculate automatically.`}
+        confirmLabel="Delete Receipt"
+        loading={deletingPayment}
+        onConfirm={handleDeletePayment}
+        onClose={() => setDeletePaymentTarget(null)}
+      />
     </div>
   );
 }

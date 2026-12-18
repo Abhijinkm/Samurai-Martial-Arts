@@ -2,6 +2,7 @@ import express from 'express';
 import { body } from 'express-validator';
 import {
   collectPayment,
+  deletePayment,
   getFeeOverview,
   getFeeReminders,
   getPayments,
@@ -22,6 +23,7 @@ router.get('/overview', getFeeOverview);
 router.get('/pending', getPendingFees);
 router.get('/reminders', getFeeReminders);
 router.get('/payments', getPayments);
+router.delete('/payments/:id', deletePayment);
 router.get('/unbilled/:studentId', getStudentUnbilledClasses);
 router.get('/receipt/:id', getReceiptById);
 

@@ -3,6 +3,7 @@ export const MARTIAL_ARTS_STYLES = [
   'Kung Fu',
   'Kalaripayattu (Kalari)',
   'Brazilian Jiu-Jitsu (BJJ)',
+  'Fitness',
   'Muay Thai',
   'Taekwondo',
   'Judo',

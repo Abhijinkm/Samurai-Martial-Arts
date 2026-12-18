@@ -37,8 +37,11 @@ export default function MarkUnpaidModal({ payment, onClose, onSuccess }) {
       const { data } = await api.put(`/fees/payments/${payment._id}/unpaid`, {
         reason: trimmed,
       });
-      toast.success(data.message || 'Payment marked as Unpaid.');
-      onSuccess?.();
+      toast.success(
+        data.message || `Receipt ${payment.receiptNumber} marked as Unpaid.`,
+        { duration: 4000 }
+      );
+      onSuccess?.(data, trimmed);
       onClose();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to mark payment as unpaid.');

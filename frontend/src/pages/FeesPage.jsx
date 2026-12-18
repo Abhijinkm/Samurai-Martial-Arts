@@ -66,6 +66,7 @@ export default function FeesPage() {
 
   const [payStudent, setPayStudent] = useState(null);
   const [unpaidPayment, setUnpaidPayment] = useState(null);
+  const [unpaidSuccessMsg, setUnpaidSuccessMsg] = useState('');
   const [receipt, setReceipt] = useState(null);
 
   const switchTab = (nextTab) => {
@@ -970,7 +971,23 @@ export default function FeesPage() {
 
       {/* TAB 3: PAYMENT HISTORY */}
       {tab === 'history' && (
-        <div className="samurai-card overflow-hidden">
+        <div className="space-y-3">
+          {unpaidSuccessMsg && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300">
+              <div className="flex items-center gap-2">
+                <Check className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>{unpaidSuccessMsg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUnpaidSuccessMsg('')}
+                className="text-xs font-semibold text-emerald-200 hover:text-white"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <div className="samurai-card overflow-hidden">
           {/* Mobile Card View */}
           <div className="divide-y divide-zinc-800/70 md:hidden">
             {loadingPayments ? (
@@ -1155,6 +1172,7 @@ export default function FeesPage() {
             </table>
           </div>
         </div>
+        </div>
       )}
 
       <CollectPaymentModal
@@ -1170,7 +1188,12 @@ export default function FeesPage() {
       <MarkUnpaidModal
         payment={unpaidPayment}
         onClose={() => setUnpaidPayment(null)}
-        onSuccess={refreshCurrentTab}
+        onSuccess={(data, reason) => {
+          setUnpaidSuccessMsg(
+            `${data?.message || 'Payment marked as Unpaid.'} Reason: ${reason}`
+          );
+          refreshCurrentTab();
+        }}
       />
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />

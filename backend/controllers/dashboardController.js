@@ -32,10 +32,10 @@ export const getDashboardStats = async (req, res, next) => {
       Attendance.countDocuments({ dateKey: todayKey, status: 'Present' }),
       Attendance.countDocuments({ dateKey: todayKey, status: 'Absent' }),
       Payment.aggregate([
-        { $match: { paymentDate: { $gte: monthStart, $lte: monthEnd } } },
+        { $match: { paymentDate: { $gte: monthStart, $lte: monthEnd }, status: { $ne: 'Unpaid' } } },
         { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
       ]),
-      Payment.find()
+      Payment.find({ status: { $ne: 'Unpaid' } })
         .populate('student', 'studentName studentId profilePhoto batch')
         .sort({ paymentDate: -1, createdAt: -1 })
         .limit(6)
@@ -108,7 +108,7 @@ export const getDashboardStats = async (req, res, next) => {
     // Build 6-month revenue trend from real Payment records
     const sixMonthsAgo = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() - 5, 1));
     const trendAgg = await Payment.aggregate([
-      { $match: { paymentDate: { $gte: sixMonthsAgo, $lte: monthEnd } } },
+      { $match: { paymentDate: { $gte: sixMonthsAgo, $lte: monthEnd }, status: { $ne: 'Unpaid' } } },
       {
         $group: {
           _id: {

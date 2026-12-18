@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Save, Trash2, CheckCircle2, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -54,9 +55,9 @@ export default function EditAttendanceModal({ open, record, onClose, onSaved }) 
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="samurai-card w-full max-w-md p-6 animate-fade-up">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="samurai-card my-auto max-h-[92vh] w-full max-w-md overflow-y-auto p-4 sm:p-6 animate-fade-up">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div>
             <h3 className="font-display text-lg font-bold text-gold-400">Edit Attendance</h3>
@@ -170,6 +171,7 @@ export default function EditAttendanceModal({ open, record, onClose, onSaved }) 
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

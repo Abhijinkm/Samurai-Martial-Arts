@@ -300,12 +300,12 @@ export default function ReportsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button onClick={handleExportPDF} className="samurai-btn-primary py-2 text-xs">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+          <button onClick={handleExportPDF} className="samurai-btn-primary w-full py-2 text-xs sm:w-auto">
             <FileDown className="h-4 w-4" />
             Export PDF
           </button>
-          <button onClick={handleExportExcel} className="samurai-btn-secondary py-2 text-xs">
+          <button onClick={handleExportExcel} className="samurai-btn-secondary w-full py-2 text-xs sm:w-auto">
             <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
             Export Excel
           </button>
@@ -313,12 +313,12 @@ export default function ReportsPage() {
       </div>
 
       {/* Report Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {REPORT_TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => switchTab(t.id)}
-            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+            className={`rounded-xl border px-2.5 py-2 text-center text-[11px] font-semibold leading-tight transition sm:px-4 sm:py-2.5 sm:text-xs ${
               activeTab === t.id
                 ? 'border-gold-500/40 bg-gold-500/15 text-gold-300 shadow-gold-sm'
                 : 'border-zinc-800 bg-obsidian-900 text-zinc-400 hover:text-zinc-100'

@@ -56,7 +56,7 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-zinc-800/80 bg-obsidian-900/95 backdrop-blur-xl transition-transform duration-300 lg:static lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-72 flex-col border-r border-zinc-800/80 bg-obsidian-900/95 backdrop-blur-xl transition-transform duration-300 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -152,26 +152,26 @@ export default function Layout() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-72">
         {/* Top Mobile/Desktop Bar */}
-        <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800/80 bg-obsidian-950/85 px-4 py-3.5 backdrop-blur-md lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-zinc-800/80 bg-obsidian-950/85 px-3 py-3 backdrop-blur-md sm:px-4 sm:py-3.5 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-zinc-800 bg-obsidian-800 p-2 text-zinc-200 hover:border-gold-500/40 lg:hidden"
+              className="shrink-0 rounded-xl border border-zinc-800 bg-obsidian-800 p-2 text-zinc-200 hover:border-gold-500/40 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-widest text-gold-500/90">
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-medium uppercase tracking-wider text-gold-500/90 sm:text-xs sm:tracking-widest">
                 Samurai Martial Arts Academy
               </p>
-              <p className="text-xs text-zinc-400">Abu Dhabi Management Portal</p>
+              <p className="truncate text-[11px] text-zinc-400 sm:text-xs">Abu Dhabi Management Portal</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <span className="hidden rounded-full border border-gold-500/30 bg-gold-500/10 px-3 py-1 text-xs font-semibold text-gold-300 sm:inline-flex">
               {new Date().toLocaleDateString('en-AE', {
                 weekday: 'short',
@@ -180,11 +180,27 @@ export default function Layout() {
                 year: 'numeric',
               })}
             </span>
+            <button
+              onClick={() => setPwOpen(true)}
+              className="rounded-xl border border-zinc-800 bg-obsidian-900 p-2 text-zinc-300 transition hover:border-gold-500/40 hover:text-gold-300 lg:hidden"
+              title="Change Password"
+              aria-label="Change Password"
+            >
+              <KeyRound className="h-4 w-4" />
+            </button>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-obsidian-900 px-2.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 sm:px-3"
+              title="Sign Out"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden xs:inline sm:inline">Sign Out</span>
+            </button>
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">
-          <div className="mx-auto max-w-7xl animate-fade-up">
+        <main className="flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-8">
+          <div className="mx-auto max-w-7xl">
             <Outlet />
           </div>
         </main>

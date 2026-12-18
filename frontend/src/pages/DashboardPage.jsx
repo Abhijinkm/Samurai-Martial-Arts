@@ -13,7 +13,6 @@ import {
   RefreshCw,
   BellRing,
   MessageCircle,
-  RotateCw,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -21,16 +20,12 @@ import {
   buildWhatsAppReminderUrl,
   formatAED,
   formatDate,
-  isSubscriptionPackage,
 } from '../utils/formatters';
 import StudentAvatar from '../components/StudentAvatar';
-import ReceiptModal from '../components/ReceiptModal';
 
 export default function DashboardPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [renewingId, setRenewingId] = useState(null);
-  const [receipt, setReceipt] = useState(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -67,20 +62,6 @@ export default function DashboardPage() {
   const reminderSummary = data?.feeReminders?.summary || {};
   const revenueTrend = data?.revenueTrend || [];
   const styleDistribution = data?.styleDistribution || [];
-
-  const handleQuickSameFeeRenew = async (student) => {
-    setRenewingId(student._id);
-    try {
-      const res = await api.post(`/fees/quick-renew/${student._id}`, { paymentMethod: 'Cash' });
-      toast.success(res.data.message);
-      setReceipt(res.data.payment);
-      loadDashboard();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Quick renew failed.');
-    } finally {
-      setRenewingId(null);
-    }
-  };
 
   const handleLogReminder = async (studentId) => {
     try {
@@ -292,18 +273,18 @@ export default function DashboardPage() {
             {feeReminders.map((rem) => (
               <div
                 key={rem._id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-3.5 py-3 sm:px-4"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <Link
                       to={`/students/${rem._id}`}
-                      className="truncate text-sm font-semibold text-zinc-100 hover:text-gold-400"
+                      className="text-sm font-semibold text-zinc-100 hover:text-gold-400"
                     >
                       {rem.studentName}
                     </Link>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         rem.urgency === 'due'
                           ? 'bg-rose-500/15 text-rose-400'
                           : 'bg-amber-500/15 text-amber-400'
@@ -312,7 +293,7 @@ export default function DashboardPage() {
                       {rem.reason}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs text-zinc-400">
+                  <p className="mt-1 text-xs text-zinc-400">
                     <span className="font-mono text-gold-400">{rem.studentId}</span> •{' '}
                     {rem.feePaymentType} •{' '}
                     <span className="font-mono font-semibold text-zinc-200">
@@ -330,19 +311,8 @@ export default function DashboardPage() {
                     className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 text-emerald-400 hover:bg-emerald-500/20"
                     title="Send WhatsApp Reminder"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <MessageCircle className="h-4 w-4" />
                   </a>
-                  {isSubscriptionPackage(rem.feePaymentType) && (
-                    <button
-                      onClick={() => handleQuickSameFeeRenew(rem)}
-                      disabled={renewingId === rem._id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-gold-500/35 bg-gold-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-gold-300 hover:bg-gold-500/20"
-                      title="1-Click Same Fee Monthly Renewal"
-                    >
-                      <RotateCw className={`h-3 w-3 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
-                      Renew
-                    </button>
-                  )}
                 </div>
               </div>
             ))}
@@ -387,7 +357,7 @@ export default function DashboardPage() {
                       {pay.feePaymentType} • {formatDate(pay.paymentDate)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 whitespace-nowrap text-right">
                     <p className="font-mono text-sm font-bold text-emerald-400">
                       {formatAED(pay.amount)}
                     </p>
@@ -400,7 +370,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Admissions */}
-        <div className="samurai-card p-6">
+        <div className="samurai-card p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <UserPlus className="h-5 w-5 text-gold-400" />
@@ -424,9 +394,9 @@ export default function DashboardPage() {
                 <Link
                   key={st._id}
                   to={`/students/${st._id}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-4 py-3 transition hover:border-gold-500/40"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-zinc-800/80 bg-obsidian-950/60 px-3 py-3 transition hover:border-gold-500/40 sm:gap-3 sm:px-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <StudentAvatar src={st.profilePhoto} name={st.studentName} size="sm" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-zinc-100">
@@ -438,13 +408,13 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className="inline-block rounded-full border border-gold-500/30 bg-gold-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-gold-300">
+                  <div className="shrink-0 whitespace-nowrap text-right">
+                    <span className="inline-block whitespace-nowrap rounded-full border border-gold-500/30 bg-gold-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-gold-300">
                       {st.feePaymentType === 'Attendance Count Package'
                         ? 'Per Class'
                         : st.feePaymentType.replace(' Package', '')}
                     </span>
-                    <p className="mt-1 text-[11px] text-zinc-500">
+                    <p className="mt-1 whitespace-nowrap text-[11px] text-zinc-500">
                       {formatDate(st.joiningDate)}
                     </p>
                   </div>
@@ -454,7 +424,6 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );
 }

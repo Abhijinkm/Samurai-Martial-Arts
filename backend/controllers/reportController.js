@@ -128,6 +128,7 @@ export const getMonthlyFeeCollectionReport = async (req, res, next) => {
 
     const filter = {
       paymentDate: { $gte: start, $lte: end },
+      status: { $ne: 'Unpaid' },
     };
     if (feePaymentType) filter.feePaymentType = feePaymentType;
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { KeyRound, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -29,9 +30,9 @@ export default function PasswordModal({ open, onClose }) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="samurai-card w-full max-w-md p-6 animate-fade-up">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="samurai-card my-auto max-h-[92vh] w-full max-w-md overflow-y-auto p-4 sm:p-6 animate-fade-up">
         <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
           <div className="flex items-center gap-2.5">
             <KeyRound className="h-5 w-5 text-gold-400" />
@@ -77,6 +78,7 @@ export default function PasswordModal({ open, onClose }) {
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

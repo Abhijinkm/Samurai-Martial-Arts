@@ -87,8 +87,22 @@ const paymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['Paid', 'Pending'],
+      enum: ['Paid', 'Pending', 'Unpaid'],
       default: 'Paid',
+    },
+    unpaidReason: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    unpaidAt: {
+      type: Date,
+      default: null,
+    },
+    unpaidBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Admin',
+      default: null,
     },
     notes: {
       type: String,

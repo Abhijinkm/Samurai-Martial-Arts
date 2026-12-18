@@ -8,6 +8,7 @@ import {
   getPendingFees,
   getReceiptById,
   getStudentUnbilledClasses,
+  markPaymentUnpaid,
   markReminderSent,
   quickRenewMonthlyFee,
 } from '../controllers/feeController.js';
@@ -27,6 +28,12 @@ router.get('/receipt/:id', getReceiptById);
 
 router.post('/reminders/:studentId/mark-sent', markReminderSent);
 router.post('/quick-renew/:studentId', quickRenewMonthlyFee);
+
+router.put(
+  '/payments/:id/unpaid',
+  [body('reason').trim().notEmpty().withMessage('Reason is required.'), handleValidation],
+  markPaymentUnpaid
+);
 
 router.post(
   '/collect',

@@ -302,7 +302,7 @@ export const getAccountsWorkbookData = async (req, res, next) => {
     const { monthKey, start, end } = getMonthBoundaries(month);
 
     const [payments, manualEntries, staffSalaries, pettyOpeningDoc] = await Promise.all([
-      Payment.find({ paymentDate: { $gte: start, $lte: end } })
+      Payment.find({ paymentDate: { $gte: start, $lte: end }, status: { $ne: 'Unpaid' } })
         .populate('student', 'martialArtsStyle')
         .sort({ paymentDate: 1 })
         .lean(),

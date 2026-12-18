@@ -8,14 +8,15 @@ import {
   Wallet,
   Clock,
   BellRing,
-  RotateCw,
   MessageCircle,
   Check,
+  Undo2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import StudentAvatar from '../components/StudentAvatar';
 import CollectPaymentModal from '../components/CollectPaymentModal';
+import MarkUnpaidModal from '../components/MarkUnpaidModal';
 import ReceiptModal from '../components/ReceiptModal';
 import {
   SUBSCRIPTION_PACKAGES,
@@ -51,7 +52,6 @@ export default function FeesPage() {
   const [reminderTypeFilter, setReminderTypeFilter] = useState('');
   const [urgencyFilter, setUrgencyFilter] = useState('');
   const [loadingReminders, setLoadingReminders] = useState(false);
-  const [renewingId, setRenewingId] = useState(null);
 
   // Pending state
   const [pendingFees, setPendingFees] = useState([]);
@@ -65,6 +65,7 @@ export default function FeesPage() {
   const [loadingPayments, setLoadingPayments] = useState(false);
 
   const [payStudent, setPayStudent] = useState(null);
+  const [unpaidPayment, setUnpaidPayment] = useState(null);
   const [receipt, setReceipt] = useState(null);
 
   const switchTab = (nextTab) => {
@@ -191,22 +192,6 @@ export default function FeesPage() {
     }
   };
 
-  const handleQuickSameFeeRenew = async (student) => {
-    setRenewingId(student._id);
-    try {
-      const { data } = await api.post(`/fees/quick-renew/${student._id}`, {
-        paymentMethod: 'Cash',
-      });
-      toast.success(data.message);
-      setReceipt(data.payment);
-      refreshCurrentTab();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Quick renew failed.');
-    } finally {
-      setRenewingId(null);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -219,24 +204,24 @@ export default function FeesPage() {
           </p>
         </div>
 
-        <div className="inline-flex flex-wrap rounded-xl border border-zinc-800 bg-obsidian-900 p-1">
+        <div className="grid w-full grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-obsidian-900 p-1 sm:inline-flex sm:w-auto sm:flex-wrap">
           <button
             onClick={() => switchTab('collect')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:gap-2 sm:px-3.5 sm:text-xs ${
               tab === 'collect' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <CreditCard className="h-4 w-4" />
-            Collect Fees
+            <CreditCard className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span>Collect Fees</span>
           </button>
           <button
             onClick={() => switchTab('reminders')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:gap-2 sm:px-3.5 sm:text-xs ${
               tab === 'reminders' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <BellRing className="h-4 w-4" />
-            Reminders
+            <BellRing className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span>Reminders</span>
             {reminderSummary.total > 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold ${
@@ -251,21 +236,21 @@ export default function FeesPage() {
           </button>
           <button
             onClick={() => switchTab('pending')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:gap-2 sm:px-3.5 sm:text-xs ${
               tab === 'pending' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <AlertTriangle className="h-4 w-4" />
-            Pending Dues
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span>Pending Dues</span>
           </button>
           <button
             onClick={() => switchTab('history')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:gap-2 sm:px-3.5 sm:text-xs ${
               tab === 'history' ? 'bg-gold-500 text-obsidian-950' : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <Receipt className="h-4 w-4" />
-            Payment History
+            <Receipt className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+            <span>Payment History</span>
           </button>
         </div>
       </div>
@@ -364,7 +349,78 @@ export default function FeesPage() {
       {/* TAB 1: COLLECT FEES */}
       {tab === 'collect' && (
         <div className="samurai-card overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Card View */}
+          <div className="divide-y divide-zinc-800/70 md:hidden">
+            {loadingOverview ? (
+              <div className="px-4 py-12 text-center text-sm text-zinc-500">
+                Loading student fee profiles...
+              </div>
+            ) : overview.length === 0 ? (
+              <div className="px-4 py-12 text-center text-sm text-zinc-500">
+                No active students match your filters.
+              </div>
+            ) : (
+              overview.map((st) => (
+                <div key={st._id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <StudentAvatar src={st.profilePhoto} name={st.studentName} size="sm" />
+                      <div className="min-w-0">
+                        <Link
+                          to={`/students/${st._id}`}
+                          className="block truncate font-semibold text-zinc-100 hover:text-gold-400"
+                        >
+                          {st.studentName}
+                        </Link>
+                        <p className="font-mono text-xs text-gold-400">{st.studentId}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        st.computedFeeStatus === 'Paid'
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : st.computedFeeStatus === 'Expired' ||
+                            st.computedFeeStatus === 'Due (1 Month)'
+                          ? 'bg-rose-500/15 text-rose-400'
+                          : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      {st.computedFeeStatus}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="rounded-md border border-gold-500/25 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">
+                      {st.feePaymentType}
+                    </span>
+                    <span className="font-mono text-base font-bold text-gold-300">
+                      {formatAED(st.payableAmount)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                    <span>
+                      {isSubscriptionPackage(st.feePaymentType)
+                        ? `Rate: ${formatAED(st.monthlyFee)}`
+                        : `${formatAED(st.pricePerClass)}/class (${st.unbilledClassesCount || 0}/${st.reminderClassCount || 8} classes)`}
+                    </span>
+                    {st.nextDueDate && <span>Due: {formatDate(st.nextDueDate)}</span>}
+                  </div>
+
+                  <button
+                    onClick={() => setPayStudent(st)}
+                    className="samurai-btn-primary w-full py-2 text-xs"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Collect Fee
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                 <tr>
@@ -458,20 +514,9 @@ export default function FeesPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {isSubscriptionPackage(st.feePaymentType) && (
-                            <button
-                              onClick={() => handleQuickSameFeeRenew(st)}
-                              disabled={renewingId === st._id}
-                              className="samurai-btn-secondary py-1.5 text-xs"
-                              title={`Renew ${formatAED(st.monthlyFee)} with 1 click`}
-                            >
-                              <RotateCw className={`h-3.5 w-3.5 ${renewingId === st._id ? 'animate-spin' : ''}`} />
-                              Same Fee Renew
-                            </button>
-                          )}
                           <button
                             onClick={() => setPayStudent(st)}
-                            className="samurai-btn-primary py-1.5 text-xs"
+                            className="samurai-btn-primary whitespace-nowrap py-1.5 text-xs"
                           >
                             <Wallet className="h-3.5 w-3.5" />
                             Collect Fee
@@ -549,7 +594,100 @@ export default function FeesPage() {
           </div>
 
           <div className="samurai-card overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile Card View */}
+            <div className="divide-y divide-zinc-800/70 md:hidden">
+              {loadingReminders ? (
+                <div className="px-4 py-10 text-center text-xs text-zinc-500">
+                  Checking fee due reminders...
+                </div>
+              ) : reminders.length === 0 ? (
+                <div className="px-4 py-12 text-center text-sm text-emerald-400">
+                  No fee due reminders at this time.
+                </div>
+              ) : (
+                reminders.map((rem) => (
+                  <div key={rem._id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <StudentAvatar src={rem.profilePhoto} name={rem.studentName} size="sm" />
+                        <div className="min-w-0">
+                          <Link
+                            to={`/students/${rem._id}`}
+                            className="block truncate font-semibold text-zinc-100 hover:text-gold-400"
+                          >
+                            {rem.studentName}
+                          </Link>
+                          <p className="font-mono text-xs text-gold-400">{rem.studentId}</p>
+                          <p className="text-[11px] text-zinc-500">{rem.phoneNumber}</p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          rem.urgency === 'due'
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : 'bg-amber-500/15 text-amber-400'
+                        }`}
+                      >
+                        {rem.reason}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="rounded-md border border-gold-500/25 bg-gold-500/10 px-2 py-0.5 font-semibold text-gold-300">
+                        {rem.feePaymentType}
+                      </span>
+                      <span className="font-mono text-base font-bold text-gold-300">
+                        {formatAED(rem.amountDue)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                      <span>
+                        {rem.reminderCategory === 'count'
+                          ? `Threshold: Every ${rem.reminderClassCount} classes`
+                          : rem.nextDueDate
+                          ? `Due Date: ${formatDate(rem.nextDueDate)}`
+                          : 'First payment due'}
+                      </span>
+                      {rem.lastReminderSentAt && (
+                        <span className="text-emerald-400">
+                          Reminded: {formatDate(rem.lastReminderSentAt)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <a
+                        href={buildWhatsAppReminderUrl(rem)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => handleMarkReminderSent(rem._id)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                      <button
+                        onClick={() => handleMarkReminderSent(rem._id)}
+                        className="rounded-xl border border-zinc-700 bg-obsidian-950 px-3 py-2 text-zinc-300 hover:border-gold-500/40 hover:text-gold-300"
+                        title="Mark Reminder Sent"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => setPayStudent(rem)}
+                        className="samurai-btn-primary flex-1 py-2 text-xs"
+                      >
+                        Collect
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                   <tr>
@@ -647,20 +785,9 @@ export default function FeesPage() {
                             >
                               <Check className="h-3.5 w-3.5" />
                             </button>
-                            {isSubscriptionPackage(rem.feePaymentType) && (
-                              <button
-                                onClick={() => handleQuickSameFeeRenew(rem)}
-                                disabled={renewingId === rem._id}
-                                className="samurai-btn-secondary py-1.5 text-xs"
-                                title="1-Click Same Fee Monthly Renewal"
-                              >
-                                <RotateCw className={`h-3.5 w-3.5 ${renewingId === rem._id ? 'animate-spin' : ''}`} />
-                                Same Fee
-                              </button>
-                            )}
                             <button
                               onClick={() => setPayStudent(rem)}
-                              className="samurai-btn-primary py-1.5 text-xs"
+                              className="samurai-btn-primary whitespace-nowrap py-1.5 text-xs"
                             >
                               Collect
                             </button>
@@ -679,9 +806,9 @@ export default function FeesPage() {
       {/* TAB 2: PENDING DUES */}
       {tab === 'pending' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
+          <div className="flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="flex items-center gap-3">
-              <Clock className="h-6 w-6 text-amber-400" />
+              <Clock className="h-6 w-6 shrink-0 text-amber-400" />
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
                   Total Pending Academy Fees
@@ -691,13 +818,74 @@ export default function FeesPage() {
                 </p>
               </div>
             </div>
-            <p className="font-mono text-2xl font-extrabold text-amber-300">
+            <p className="font-mono text-xl font-extrabold text-amber-300 sm:text-2xl">
               {formatAED(totalPendingAmount)}
             </p>
           </div>
 
           <div className="samurai-card overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile Card View */}
+            <div className="divide-y divide-zinc-800/70 md:hidden">
+              {loadingPending ? (
+                <div className="px-4 py-10 text-center text-xs text-zinc-500">
+                  Checking pending fees...
+                </div>
+              ) : pendingFees.length === 0 ? (
+                <div className="px-4 py-12 text-center text-sm text-emerald-400">
+                  All active student fees are up to date!
+                </div>
+              ) : (
+                pendingFees.map((item) => (
+                  <div key={item._id} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          to={`/students/${item._id}`}
+                          className="block truncate font-semibold text-zinc-100 hover:text-gold-400"
+                        >
+                          {item.studentName}
+                        </Link>
+                        <p className="font-mono text-xs text-gold-400">{item.studentId}</p>
+                        <p className="text-[11px] text-zinc-400">{item.phoneNumber}</p>
+                      </div>
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                        {item.statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-zinc-300">{item.feePaymentType}</span>
+                      <span className="font-mono text-base font-bold text-amber-300">
+                        {formatAED(item.pendingAmount)}
+                      </span>
+                    </div>
+
+                    {item.nextDueDate && (
+                      <p className="text-[11px] text-zinc-500">Due: {formatDate(item.nextDueDate)}</p>
+                    )}
+
+                    <button
+                      onClick={() =>
+                        setPayStudent({
+                          _id: item._id,
+                          studentId: item.studentId,
+                          studentName: item.studentName,
+                          feePaymentType: item.feePaymentType,
+                          monthlyFee: item.pendingAmount,
+                          pricePerClass: item.pricePerClass,
+                        })
+                      }
+                      className="samurai-btn-primary w-full py-2 text-xs"
+                    >
+                      Collect
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                   <tr>
@@ -783,7 +971,86 @@ export default function FeesPage() {
       {/* TAB 3: PAYMENT HISTORY */}
       {tab === 'history' && (
         <div className="samurai-card overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile Card View */}
+          <div className="divide-y divide-zinc-800/70 md:hidden">
+            {loadingPayments ? (
+              <div className="px-4 py-10 text-center text-xs text-zinc-500">Loading payments...</div>
+            ) : payments.length === 0 ? (
+              <div className="px-4 py-12 text-center text-sm text-zinc-500">
+                No payment records found for the selected filter.
+              </div>
+            ) : (
+              payments.map((pay) => {
+                const isUnpaid = pay.status === 'Unpaid';
+                return (
+                  <div key={pay._id} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-bold text-gold-300">
+                          {pay.receiptNumber}
+                        </p>
+                        <p className="truncate font-semibold text-zinc-100">{pay.studentName}</p>
+                        <p className="font-mono text-xs text-zinc-400">{pay.studentId}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p
+                          className={`font-mono text-sm font-bold ${
+                            isUnpaid ? 'text-zinc-500 line-through' : 'text-emerald-400'
+                          }`}
+                        >
+                          {formatAED(pay.amount)}
+                        </p>
+                        <span
+                          className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            isUnpaid
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : 'bg-emerald-500/15 text-emerald-400'
+                          }`}
+                        >
+                          {pay.status || 'Paid'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+                      <span>{pay.feePaymentType}</span>
+                      <span>
+                        {formatDate(pay.paymentDate)} • {pay.paymentMethod}
+                      </span>
+                    </div>
+
+                    {isUnpaid && pay.unpaidReason && (
+                      <p className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300">
+                        Unpaid Reason: {pay.unpaidReason}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        onClick={() => openReceipt(pay._id)}
+                        className="samurai-btn-secondary flex-1 py-1.5 text-xs"
+                      >
+                        <Receipt className="h-3.5 w-3.5" />
+                        View
+                      </button>
+                      {!isUnpaid && (
+                        <button
+                          onClick={() => setUnpaidPayment(pay)}
+                          className="samurai-btn-danger flex-1 py-1.5 text-xs"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" />
+                          Mark Unpaid
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-obsidian-950/60 text-xs uppercase tracking-wider text-zinc-400">
                 <tr>
@@ -792,7 +1059,7 @@ export default function FeesPage() {
                   <th className="px-4 py-3.5">Package & Details</th>
                   <th className="px-4 py-3.5">Date & Method</th>
                   <th className="px-4 py-3.5 text-right">Amount</th>
-                  <th className="px-5 py-3.5 text-right">Receipt</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/70">
@@ -809,45 +1076,80 @@ export default function FeesPage() {
                     </td>
                   </tr>
                 ) : (
-                  payments.map((pay) => (
-                    <tr key={pay._id} className="hover:bg-obsidian-800/40">
-                      <td className="px-5 py-3.5 font-mono text-xs font-bold text-gold-300">
-                        {pay.receiptNumber}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <p className="font-semibold text-zinc-100">{pay.studentName}</p>
-                        <p className="font-mono text-xs text-zinc-400">{pay.studentId}</p>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs">
-                        <p className="text-zinc-200">{pay.feePaymentType}</p>
-                        {pay.feePaymentType === 'Attendance Count Package' ? (
-                          <p className="text-zinc-500">
-                            {pay.attendedClassesCount} class(es) × {formatAED(pay.pricePerClass)}
+                  payments.map((pay) => {
+                    const isUnpaid = pay.status === 'Unpaid';
+                    return (
+                      <tr key={pay._id} className="hover:bg-obsidian-800/40">
+                        <td className="px-5 py-3.5">
+                          <p className="font-mono text-xs font-bold text-gold-300">
+                            {pay.receiptNumber}
                           </p>
-                        ) : (
-                          <p className="text-zinc-500">
-                            Next Due: {formatDate(pay.nextDueDate)}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-zinc-300">
-                        <p>{formatDate(pay.paymentDate)}</p>
-                        <p className="text-zinc-500">{pay.paymentMethod}</p>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-400">
-                        {formatAED(pay.amount)}
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => openReceipt(pay._id)}
-                          className="samurai-btn-secondary py-1.5 text-xs"
+                          <span
+                            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isUnpaid
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-emerald-500/15 text-emerald-400'
+                            }`}
+                          >
+                            {pay.status || 'Paid'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-semibold text-zinc-100">{pay.studentName}</p>
+                          <p className="font-mono text-xs text-zinc-400">{pay.studentId}</p>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <p className="text-zinc-200">{pay.feePaymentType}</p>
+                          {pay.feePaymentType === 'Attendance Count Package' ? (
+                            <p className="text-zinc-500">
+                              {pay.attendedClassesCount} class(es) × {formatAED(pay.pricePerClass)}
+                            </p>
+                          ) : (
+                            <p className="text-zinc-500">
+                              Next Due: {formatDate(pay.nextDueDate)}
+                            </p>
+                          )}
+                          {isUnpaid && pay.unpaidReason && (
+                            <p className="mt-1 text-[11px] text-rose-400">
+                              Reason: {pay.unpaidReason}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-zinc-300">
+                          <p>{formatDate(pay.paymentDate)}</p>
+                          <p className="text-zinc-500">{pay.paymentMethod}</p>
+                        </td>
+                        <td
+                          className={`px-4 py-3.5 text-right font-mono font-bold ${
+                            isUnpaid ? 'text-zinc-500 line-through' : 'text-emerald-400'
+                          }`}
                         >
-                          <Receipt className="h-3.5 w-3.5" />
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                          {formatAED(pay.amount)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => openReceipt(pay._id)}
+                              className="samurai-btn-secondary py-1.5 text-xs"
+                            >
+                              <Receipt className="h-3.5 w-3.5" />
+                              View
+                            </button>
+                            {!isUnpaid && (
+                              <button
+                                onClick={() => setUnpaidPayment(pay)}
+                                className="samurai-btn-danger py-1.5 text-xs"
+                                title="Mark wrongly paid fee as Unpaid"
+                              >
+                                <Undo2 className="h-3.5 w-3.5" />
+                                Unpaid
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -863,6 +1165,12 @@ export default function FeesPage() {
           setReceipt(rcp);
           refreshCurrentTab();
         }}
+      />
+
+      <MarkUnpaidModal
+        payment={unpaidPayment}
+        onClose={() => setUnpaidPayment(null)}
+        onSuccess={refreshCurrentTab}
       />
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />

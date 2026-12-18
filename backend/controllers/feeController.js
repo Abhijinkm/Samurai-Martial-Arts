@@ -376,7 +376,10 @@ export const getPayments = async (req, res, next) => {
       .sort({ paymentDate: -1, createdAt: -1 })
       .lean();
 
-    const totalAmount = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalAmount = payments.reduce(
+      (sum, p) => (p.status === 'Unpaid' ? sum : sum + (p.amount || 0)),
+      0
+    );
 
     res.json({
       success: true,
@@ -614,6 +617,77 @@ export const quickRenewMonthlyFee = async (req, res, next) => {
       success: true,
       message: `Renewed ${student.feePaymentType} (AED ${amount.toFixed(2)}) for ${student.studentName}.`,
       payment: populatedReceipt,
+      student,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * PUT /api/fees/payments/:id/unpaid
+ * Marks a mistakenly recorded Paid receipt as Unpaid with a required reason,
+ * unbills any linked attendance records, and recalculates the student's fee status.
+ */
+export const markPaymentUnpaid = async (req, res, next) => {
+  try {
+    const reason = (req.body.reason || '').toString().trim();
+    if (!reason) {
+      return res.status(400).json({
+        success: false,
+        message: 'A reason is required to mark a payment as unpaid.',
+      });
+    }
+
+    const payment = await Payment.findById(req.params.id);
+    if (!payment) {
+      return res.status(404).json({ success: false, message: 'Payment record not found.' });
+    }
+    if (payment.status === 'Unpaid') {
+      return res.status(400).json({
+        success: false,
+        message: 'This payment is already marked as Unpaid.',
+      });
+    }
+
+    payment.status = 'Unpaid';
+    payment.unpaidReason = reason;
+    payment.unpaidAt = new Date();
+    payment.unpaidBy = req.admin?._id || null;
+    await payment.save();
+
+    // Unbill any attendance records that were billed by this payment
+    await Attendance.updateMany(
+      { paymentId: payment._id },
+      { $set: { billed: false, paymentId: null } }
+    );
+
+    // Recalculate student's fee status from remaining Paid payments
+    const student = await Student.findById(payment.student);
+    if (student) {
+      const latestPaid = await Payment.findOne({
+        student: student._id,
+        status: 'Paid',
+      }).sort({ paymentDate: -1, createdAt: -1 });
+
+      if (latestPaid) {
+        student.lastPaymentDate = latestPaid.paymentDate;
+        student.nextDueDate = latestPaid.nextDueDate;
+        const { dateObj: todayStart } = normalizeDateKey();
+        const dueStart = toUtcDayStart(latestPaid.nextDueDate);
+        student.feeStatus = dueStart && dueStart <= todayStart ? 'Expired' : 'Paid';
+      } else {
+        student.lastPaymentDate = null;
+        student.nextDueDate = null;
+        student.feeStatus = 'Pending';
+      }
+      await student.save();
+    }
+
+    res.json({
+      success: true,
+      message: `Receipt ${payment.receiptNumber} marked as Unpaid.`,
+      payment,
       student,
     });
   } catch (error) {
